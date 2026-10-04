@@ -1,0 +1,14 @@
+{
+  "appId": "com.gstradar.app",
+  "appName": "GSTRadar AI",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "Camera": {
+      "presentationStyle": "fullscreen"
+    }
+  }
+}

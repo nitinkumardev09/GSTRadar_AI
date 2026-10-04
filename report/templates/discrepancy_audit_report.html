@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GSTRadar AI — Section 16(2)(aa) Statutory Discrepancy Audit Report</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; color: #1e293b; background: #fff; }
+    .header { border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .title h1 { margin: 0; font-size: 22px; color: #0f172a; }
+    .title p { margin: 4px 0 0; color: #64748b; font-size: 13px; }
+    .meta { text-align: right; font-size: 12px; color: #475569; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .badge-matched { background: #dcfce7; color: #15803d; }
+    .badge-missing { background: #fee2e2; color: #b91c1c; }
+    .badge-rate { background: #fef3c7; color: #b45309; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+    th { background: #0f172a; color: #fff; text-align: left; padding: 10px 12px; }
+    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    tr:nth-child(even) { background: #f8fafc; }
+    .total-box { margin-top: 24px; padding: 16px; background: #f1f5f9; border-left: 4px solid #ef4444; display: flex; justify-content: space-between; font-weight: 700; }
+    .signature { margin-top: 50px; display: flex; justify-content: space-between; font-size: 12px; }
+    .sig-block { border-top: 1px solid #94a3b8; width: 200px; text-align: center; padding-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">
+      <h1>GSTRadar AI — Statutory Reconciliation Audit Sheet</h1>
+      <p>Audit under Section 16(2)(aa) of CGST Act 2017 & Rule 36(4)</p>
+    </div>
+    <div class="meta">
+      <strong>Client:</strong> Rajesh Trading Co. (07AAAAA0000A1Z5)<br>
+      <strong>Audit Period:</strong> September 2026<br>
+      <strong>Generated:</strong> 2026-10-04 | DPDP Act Certified
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Legal Name & GSTIN</th>
+        <th>Invoice #</th>
+        <th>Date</th>
+        <th>Books Tax (₹)</th>
+        <th>2B Portal (₹)</th>
+        <th>Status</th>
+        <th>Blocked ITC (₹)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Apex Industrial Steels</strong><br><small>07AAACA1234F1Z8</small></td>
+        <td>INV-2024-884</td>
+        <td>18-Sep-2026</td>
+        <td>44,100.00</td>
+        <td>0.00 (Missing)</td>
+        <td><span class="badge badge-missing">NOT_IN_2B</span></td>
+        <td><strong>₹44,100.00</strong></td>
+      </tr>
+      <tr>
+        <td><strong>Shree Balaji Logistics</strong><br><small>06BBBCL5678K1Z2</small></td>
+        <td>SBL/9921</td>
+        <td>20-Sep-2026</td>
+        <td>21,600.00</td>
+        <td>16,200.00</td>
+        <td><span class="badge badge-rate">RATE_MISMATCH</span></td>
+        <td><strong>₹5,400.00</strong></td>
+      </tr>
+      <tr>
+        <td><strong>Kaveri Polymers Ltd</strong><br><small>08CCCCM9012N1Z4</small></td>
+        <td>KPL/OCT/014</td>
+        <td>22-Sep-2026</td>
+        <td>57,600.00</td>
+        <td>57,600.00</td>
+        <td><span class="badge badge-matched">MATCHED</span></td>
+        <td>₹0.00</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="total-box">
+    <span>Total Input Tax Credit Audited: ₹1,23,300.00</span>
+    <span style="color: #b91c1c;">Total Blocked / Ineligible ITC: ₹49,500.00</span>
+  </div>
+
+  <div class="signature">
+    <div class="sig-block">
+      Prepared By (Article Assistant)
+    </div>
+    <div class="sig-block">
+      Verified By (Chartered Accountant)
+    </div>
+  </div>
+</body>
+</html>

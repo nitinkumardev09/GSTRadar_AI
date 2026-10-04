@@ -1,0 +1,130 @@
+<mu>
+</mu>
+<mu-template>
+  <header class="gstradar-header">
+    <div class="brand-group">
+      <div class="radar-shield-icon">
+        <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="50,4 92,24 92,72 50,96 8,72 8,24" fill="#0f172a" stroke="#f59e0b" stroke-width="4"/>
+          <circle cx="50" cy="50" r="32" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6 4" opacity="0.8"/>
+          <circle cx="50" cy="50" r="20" stroke="#f59e0b" stroke-width="2.5" opacity="0.9"/>
+          <circle cx="50" cy="50" r="8" fill="#10b981"/>
+          <line x1="50" y1="50" x2="78" y2="28" stroke="#10b981" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="brand-titles">
+        <span class="app-title">GSTRadar <span class="badge-ai">AI</span></span>
+        <span class="app-subtitle">Pocket AI Auditor • Sec 16(2)(aa)</span>
+      </div>
+    </div>
+
+    <div class="firm-profile-badge">
+      <span class="firm-avatar">SA</span>
+      <div class="firm-details">
+        <span class="firm-name">Sharma & Associates</span>
+        <span class="firm-plan">Firm Pro • 5 Devices Sync</span>
+      </div>
+    </div>
+
+    <nav class="nav-links">
+      <mu-link to="/">Dashboard</mu-link>
+      <mu-link to="/about">System Info</mu-link>
+    </nav>
+  </header>
+</mu-template>
+<style scoped>
+.gstradar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid #1e293b;
+  backdrop-filter: blur(12px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-titles {
+  display: flex;
+  flex-direction: column;
+}
+.app-title {
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+  color: #ffffff;
+}
+.badge-ai {
+  background: linear-gradient(135deg, #f59e0b, #10b981);
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 2px;
+}
+.app-subtitle {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+.firm-profile-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1e293b;
+  padding: 6px 14px;
+  border-radius: 30px;
+  border: 1px solid #334155;
+}
+.firm-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.firm-details {
+  display: flex;
+  flex-direction: column;
+}
+.firm-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+.firm-plan {
+  font-size: 0.7rem;
+  color: #10b981;
+}
+.nav-links {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.nav-links mu-link {
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: color 0.2s ease;
+}
+.nav-links mu-link:hover {
+  color: #f59e0b;
+}
+@media (max-width: 640px) {
+  .firm-profile-badge { display: none; }
+  .app-subtitle { display: none; }
+}
+</style>
