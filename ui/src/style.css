@@ -1,10 +1,67 @@
+@import '@fontsource/plus-jakarta-sans/index.css';
+@import '@phosphor-icons/web/bold';
+@import '@phosphor-icons/web/regular';
 
-        body { font-family: 'Inter', sans-serif; background: #0a0a0a; color: #fff; margin: 0; }
-        .mu-btn { 
-            background: linear-gradient(45deg, #e94560, #9c27b0); 
-            border: none; color: white; padding: 10px 20px; 
-            border-radius: 6px; cursor: pointer; font-size: 1rem;
-            transition: transform 0.1s;
-        }
-        .mu-btn:active { transform: scale(0.95); }
-      
+:root {
+  --brand-primary: #0f766e;     /* Teal 700 */
+  --brand-accent: #0d9488;      /* Teal 600 */
+  --brand-light: #ccfbf1;       /* Teal 100 */
+  --brand-dark: #134e4a;        /* Teal 900 */
+  
+  --app-bg: #f8fafc;            /* Slate 50 */
+  --card-bg: #ffffff;
+  --border-subtle: #e2e8f0;     /* Slate 200 */
+  --border-strong: #cbd5e1;     /* Slate 300 */
+  
+  --text-main: #0f172a;         /* Slate 900 */
+  --text-muted: #64748b;        /* Slate 500 */
+  --text-dim: #94a3b8;          /* Slate 400 */
+  
+  --rose-bg: #fee2e2;
+  --rose-text: #b91c1c;
+  --rose-border: #fecaca;
+  
+  --amber-bg: #fef3c7;
+  --amber-text: #b45309;
+  --amber-border: #fde68a;
+  
+  --emerald-bg: #dcfce7;
+  --emerald-text: #15803d;
+  --emerald-border: #bbf7d0;
+
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #f1f5f9;
+  color: var(--text-main);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Custom Range Slider */
+input[type=range] {
+  accent-color: var(--brand-primary);
+}
+
+@keyframes scanLine {
+  0% { top: 0%; opacity: 0.8; }
+  50% { top: 90%; opacity: 1; }
+  100% { top: 0%; opacity: 0.8; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.1); }
+}

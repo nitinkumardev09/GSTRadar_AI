@@ -17,7 +17,7 @@ module.exports = {
       directory: path.join(__dirname, 'public'),
     },
     port: 1016,
-    open: true,
+    open: false,
     hot: true,
     historyApiFallback: true,
   },

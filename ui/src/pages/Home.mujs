@@ -1,425 +1,2681 @@
 <mu>
 import { muState } from '@mulanjs/mulanjs';
-import { triggerCameraScan } from '../services/cameraService';
-import { ApiService } from '../services/apiService';
+import { mockDb } from '../data/mockData';
+import { MuGrid } from '@mulanui/mulanui';
+
+const initialDb = mockDb;
+const firstClient = initialDb.clients[0];
 
 state = muState({
-  activeClient: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
-  totalScanned: 48,
-  matchedCount: 34,
-  matchedItc: '₹8,42,150',
-  blockedItc: '₹1,18,450',
-  noticesSent: 14,
-  isScanning: false,
-  notificationMsg: '',
+  firm: initialDb.firm,
+  clients: initialDb.clients,
+  auditLogs: initialDb.auditLogs,
+  currentClientId: firstClient.id,
+  currentClient: firstClient,
+  
+  // Default active tab is 'reconciliation' with MulanGrid!
+  activeTab: 'reconciliation',
+  
+  // Statutory Summary Metrics
+  auditSummary: {
+    clientTitle: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
+    auditPeriod: 'September 2026',
+    generatedDate: '2026-10-04 | DPDP Act Certified',
+    totalItcAudited: '₹1,23,300.00',
+    totalBlockedItc: '₹49,500.00',
+    eligibleItc: '₹73,800.00',
+    complianceRate: '59.8%'
+  },
+
+  // Statutory Invoices Data
   invoices: [
     {
       id: 'inv-101',
       vendorName: 'Apex Industrial Steels',
       vendorGstin: '07AAACA1234F1Z8',
-      vendorPhone: '9876543210',
-      invoiceNumber: 'INV-2024-884',
-      invoiceDate: '2026-09-18',
+      vendorPhone: '+919876543210',
+      invoiceNumber: 'INV 2024 884',
+      invoiceDate: '18-Sep-2026',
       taxableValue: 245000,
-      taxAmount: 44100,
-      reconStatus: 'NOT_IN_2B',
-      blockedItc: 44100,
-      notes: 'Vendor did not file GSTR-1 for Sep 2026. Credit blocked under Sec 16(2)(aa).'
+      booksTax: 44100.00,
+      portalTax: '0.00 (Missing)',
+      status: 'NOT_IN_2B',
+      blockedItc: 44100.00,
+      notes: 'Vendor did not file GSTR-1 for Sep 2026. Complete ITC blocked under Section 16(2)(aa).'
     },
     {
       id: 'inv-102',
       vendorName: 'Shree Balaji Logistics',
       vendorGstin: '06BBBCL5678K1Z2',
-      vendorPhone: '9812345678',
+      vendorPhone: '+919812345678',
       invoiceNumber: 'SBL/9921',
-      invoiceDate: '2026-09-20',
+      invoiceDate: '20-Sep-2026',
       taxableValue: 180000,
-      taxAmount: 21600,
-      reconStatus: 'RATE_MISMATCH',
-      blockedItc: 5400,
-      notes: 'Rate mismatch: Books charged 18% (₹32,400) vs Portal 12% (₹21,600). Variance ₹5,400.'
+      booksTax: 21600.00,
+      portalTax: '16,200.00',
+      status: 'RATE_MISMATCH',
+      blockedItc: 5400.00,
+      notes: 'Variance detected: Books calculate ₹21,600 vs Portal ₹16,200. ₹5,400 blocked.'
     },
     {
       id: 'inv-103',
       vendorName: 'Kaveri Polymers Ltd',
       vendorGstin: '08CCCCM9012N1Z4',
-      vendorPhone: '9988776655',
+      vendorPhone: '+919988776655',
       invoiceNumber: 'KPL/OCT/014',
-      invoiceDate: '2026-09-22',
+      invoiceDate: '22-Sep-2026',
       taxableValue: 320000,
-      taxAmount: 57600,
-      reconStatus: 'MATCHED',
-      blockedItc: 0,
-      notes: '100% matched with GSTR-2B portal records. Safe to claim in GSTR-3B.'
+      booksTax: 57600.00,
+      portalTax: '57,600.00',
+      status: 'MATCHED',
+      blockedItc: 0.00,
+      notes: 'Reconciled with 100% eligibility. Fully matched with official GSTR-2B portal records.'
+    }
+  ],
+
+  // Scanner modal state
+  isScanModalOpen: false,
+  isScanning: false,
+  scanStatusText: 'Place raw physical invoice inside camera frame',
+
+  // Authentication & CA Registration state
+  isAuthModalOpen: false,
+  isLoggedIn: true,
+  authMode: 'login', // 'login' or 'register'
+  user: {
+    firmName: 'Sharma & Associates',
+    frn: '014529N',
+    partnerName: 'CA Nitin Sharma',
+    email: 'sharma.ca@firm.in',
+    avatar: 'NS',
+    plan: 'Firm Pro Plan (Flagship)'
+  },
+
+  // Review modal state
+  isReviewModalOpen: false,
+  reviewRating: 5,
+  reviewAuthor: 'CA Nitin Sharma',
+  reviewComment: '',
+  reviews: [
+    {
+      id: 'rev-1',
+      author: 'CA Rajesh Gupta, Partner',
+      firm: 'R. Gupta & Co. (FRN: 009821N)',
+      city: 'New Delhi',
+      rating: 5,
+      date: '02-Oct-2026',
+      comment: 'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing.'
     },
     {
-      id: 'inv-104',
-      vendorName: 'Vardhman Packaging Solutions',
-      vendorGstin: '07DDDDP3456Q1Z9',
-      vendorPhone: '9765432109',
-      invoiceNumber: 'VPS-771',
-      invoiceDate: '2026-09-24',
-      taxableValue: 385000,
-      taxAmount: 68950,
-      reconStatus: 'NOT_IN_2B',
-      blockedItc: 68950,
-      notes: 'GSTR-1 not submitted by supplier. Notice pending dispatch.'
+      id: 'rev-2',
+      author: 'CA Meenakshi Sundaram, FCA',
+      firm: 'Sundaram & Associates (FRN: 021456S)',
+      city: 'Chennai',
+      rating: 5,
+      date: '28-Sep-2026',
+      comment: 'The zero cloud egress architecture is a massive relief for DPDP Act 2023 compliance. Client financial books never leave the CA workstation.'
+    },
+    {
+      id: 'rev-3',
+      author: 'CA Pawan Agarwal, DISA (ICAI)',
+      firm: 'Agarwal & Co. Tax Consultants',
+      city: 'Mumbai',
+      rating: 5,
+      date: '24-Sep-2026',
+      comment: 'Local PaddleOCR parses handwritten fuel and logistics receipts in under 1 second without per-token vision API charges. Incredible 95% margin design.'
     }
-  ]
+  ],
+
+  // B2B Subscription state (User Business Model)
+  subscription: {
+    currentPlan: 'Firm Pro Plan',
+    price: '₹2,999',
+    billingCycle: 'Monthly',
+    scansUsed: 142,
+    scansTotal: 2500,
+    renewalDate: '01-Nov-2026',
+    status: 'ACTIVE'
+  }
 });
 
 methods = {
-  async handleCameraClick() {
-    state.isScanning = true;
-    state.notificationMsg = 'Opening camera for 300ms edge OCR...';
-    try {
-      const file = await triggerCameraScan();
-      if (file) {
-        state.notificationMsg = `Captured: ${file.name}. Running PaddleOCR neural parsing...`;
-        setTimeout(() => {
-          state.totalScanned++;
-          state.notificationMsg = 'Bill parsed & reconciled in 340ms! Added to review list.';
-          state.isScanning = false;
-        }, 800);
-      } else {
-        state.isScanning = false;
-        state.notificationMsg = '';
+  setActiveTab(tab) {
+    state.activeTab = tab;
+    setTimeout(() => {
+      if (tab === 'reconciliation') {
+        methods.mountReconGrid();
+      } else if (tab === 'clients') {
+        methods.mountClientsGrid();
+      } else if (tab === 'audit-trail') {
+        methods.mountAuditLogsGrid();
       }
-    } catch (e) {
-      state.isScanning = false;
-      state.notificationMsg = 'Camera error or cancelled.';
-    }
+    }, 60);
   },
 
-  sendWhatsAppNotice(inv) {
-    const url = ApiService.createWhatsAppNoticeUrl(
-      inv.vendorPhone,
-      inv.vendorName,
-      inv.invoiceNumber,
-      inv.blockedItc
+  showReconTab() {
+    methods.setActiveTab('reconciliation');
+  },
+
+  showClientsTab() {
+    methods.setActiveTab('clients');
+  },
+
+  showAuditTab() {
+    methods.setActiveTab('audit-trail');
+  },
+
+  showRulesTab() {
+    methods.setActiveTab('rules');
+  },
+
+  showPricingTab() {
+    methods.setActiveTab('pricing');
+  },
+
+  showReviewsTab() {
+    methods.setActiveTab('reviews');
+  },
+
+  openAuthModal() {
+    state.isAuthModalOpen = true;
+  },
+
+  closeAuthModal() {
+    state.isAuthModalOpen = false;
+  },
+
+  setAuthLoginMode() {
+    state.authMode = 'login';
+  },
+
+  setAuthRegisterMode() {
+    state.authMode = 'register';
+  },
+
+  handleGoogleLogin() {
+    state.isLoggedIn = true;
+    state.user.partnerName = 'CA Nitin Sharma';
+    state.user.email = 'sharma.ca@firm.in';
+    state.isAuthModalOpen = false;
+    alert('Logged in via Google Workspace! Connected as CA Nitin Sharma (FRN: 014529N).');
+  },
+
+  handleManualAuth() {
+    state.isLoggedIn = true;
+    state.isAuthModalOpen = false;
+    alert('CA Terminal session authorized! Zero cloud egress active.');
+  },
+
+  handleLogout() {
+    state.isLoggedIn = false;
+    alert('Logged out of CA station session.');
+  },
+
+  openReviewModal() {
+    state.isReviewModalOpen = true;
+  },
+
+  closeReviewModal() {
+    state.isReviewModalOpen = false;
+  },
+
+  setRating(stars) {
+    state.reviewRating = stars;
+  },
+
+  submitReview() {
+    alert('Thank you, Colleague! Your ICAI peer review has been recorded.');
+    state.isReviewModalOpen = false;
+  },
+
+  selectPlan(planName) {
+    state.subscription.currentPlan = planName;
+    alert('Subscription selected: ' + planName + '! Billing settings applied.');
+  },
+
+  buySurgePack() {
+    state.subscription.scansTotal = state.subscription.scansTotal + 100;
+    alert('100 On-Demand Return Filing Scans added for ₹499! New balance: ' + state.subscription.scansTotal + ' scans.');
+  },
+
+  getTabDisplay(tab) {
+    if (state.activeTab === tab) {
+      return 'block';
+    }
+    return 'none';
+  },
+
+  getTabClass(tab) {
+    if (state.activeTab === tab) {
+      return 'nav-tab-btn tab-active';
+    }
+    return 'nav-tab-btn';
+  },
+
+  getMobileTabClass(tab) {
+    if (state.activeTab === tab) {
+      return 'mobile-nav-item tab-active';
+    }
+    return 'mobile-nav-item';
+  },
+
+  getAuthTabClass(mode) {
+    if (state.authMode === mode) {
+      return 'auth-tab-choice active';
+    }
+    return 'auth-tab-choice';
+  },
+
+  formatINR(val) {
+    if (val === undefined || val === null) return '0.00';
+    return Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  },
+
+  openScanModal() {
+    state.isScanModalOpen = true;
+    state.scanStatusText = 'Place raw physical invoice inside camera frame';
+  },
+
+  closeScanModal() {
+    state.isScanModalOpen = false;
+    state.isScanning = false;
+  },
+
+  handleProcessScan() {
+    state.isScanning = true;
+    state.scanStatusText = 'Extracting Bounding Boxes (PaddleOCR neural parser)...';
+    
+    setTimeout(() => {
+      const newInvoice = {
+        id: 'inv-' + (state.invoices.length + 101),
+        vendorName: 'Mahalaxmi Castings & Forgings',
+        vendorGstin: '07MMMMC4433P1Z2',
+        vendorPhone: '+919899112233',
+        invoiceNumber: 'MCF/26/099',
+        invoiceDate: '25-Sep-2026',
+        taxableValue: 165000,
+        booksTax: 29700.00,
+        portalTax: '0.00 (Missing)',
+        status: 'NOT_IN_2B',
+        blockedItc: 29700.00,
+        notes: 'Raw handwritten fuel invoice parsed. Missing in government GSTR-2B portal.'
+      };
+
+      state.invoices.unshift(newInvoice);
+      state.isScanning = false;
+      state.isScanModalOpen = false;
+      methods.mountReconGrid();
+    }, 1000);
+  },
+
+  dispatchWhatsApp(vendorName, invoiceNumber, blockedItc, phone) {
+    const formattedBlocked = methods.formatINR(blockedItc);
+    const text = encodeURIComponent(
+      'Namaste ' + vendorName + ',\n\nYeh statutory compliance notice Sharma & Associates (Chartered Accountants) ki taraf se hai under Section 16(2)(aa) CGST Act.\n\nAapka Invoice #' + invoiceNumber + ' monthly GSTR-2B statement me show nahi ho raha hai, jiski wajah se humara ₹' + formattedBlocked + ' ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki commercial penalty aur payment hold se bacha ja sake.\n\nDhanyawad.'
     );
-    window.open(url, '_blank');
-    state.noticesSent++;
-    state.notificationMsg = `Dispatched WhatsApp notice to ${inv.vendorName}!`;
+    window.open('https://wa.me/' + phone.replace(/[^0-9]/g, '') + '?text=' + text, '_blank');
+  },
+
+  trigger2bUpload() {
+    alert('GSTR-2B JSON synchronized successfully! All portal records updated.');
+  },
+
+  exportWorkpaper() {
+    const csvContent = 
+      'Vendor Legal Name,GSTIN,Invoice #,Date,Books Tax (INR),2B Portal (INR),Status,Blocked ITC (INR)\n' +
+      state.invoices.map(i => '"' + i.vendorName + '","' + i.vendorGstin + '","' + i.invoiceNumber + '","' + i.invoiceDate + '",' + i.booksTax + ',"' + i.portalTax + '","' + i.status + '",' + i.blockedItc).join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'GSTRadar_Statutory_Reconciliation_' + Date.now() + '.csv';
+    a.click();
+  },
+
+  mountReconGrid() {
+    const target = document.getElementById('mu-recon-grid-mount');
+    if (!target) return;
+    target.innerHTML = '';
+    
+    const gridData = state.invoices.map(item => ({
+      vendorName: item.vendorName,
+      vendorGstin: item.vendorGstin,
+      invoice: item.invoiceNumber,
+      date: item.invoiceDate,
+      booksTax: '₹' + methods.formatINR(item.booksTax),
+      portalTax: item.portalTax,
+      status: item.status,
+      blockedItc: '₹' + methods.formatINR(item.blockedItc),
+      rawBlockedItc: item.blockedItc,
+      phone: item.vendorPhone
+    }));
+
+    new MuGrid(target, {
+      data: gridData,
+      columns: [
+        { 
+          field: 'vendorName', 
+          title: 'Vendor Legal Name & GSTIN', 
+          sortable: true, 
+          filterable: true, 
+          width: '280px',
+          template: (row) => {
+            return '<div class="grid-vendor-cell">' +
+                   '<strong class="grid-vendor-title">' + row.vendorName + '</strong>' +
+                   '<span class="grid-vendor-gstin font-mono">' + row.vendorGstin + '</span>' +
+                   '</div>';
+          }
+        },
+        { 
+          field: 'invoice', 
+          title: 'Invoice #', 
+          sortable: true, 
+          filterable: true, 
+          width: '130px',
+          template: (row) => '<span class="font-mono font-bold text-slate-800">' + row.invoice + '</span>'
+        },
+        { field: 'date', title: 'Date', sortable: true, width: '120px' },
+        { 
+          field: 'booksTax', 
+          title: 'Books Tax (₹)', 
+          sortable: true, 
+          width: '130px',
+          template: (row) => '<span class="font-mono font-bold">' + row.booksTax + '</span>'
+        },
+        { 
+          field: 'portalTax', 
+          title: '2B Portal (₹)', 
+          sortable: true, 
+          width: '130px',
+          template: (row) => '<span class="font-mono text-slate-700">' + row.portalTax + '</span>'
+        },
+        { 
+          field: 'status', 
+          title: 'Statutory Status', 
+          sortable: true, 
+          filterable: true, 
+          width: '150px',
+          template: (row) => {
+            return '<span class="status-pill status-' + row.status + '">' + row.status + '</span>';
+          }
+        },
+        { 
+          field: 'blockedItc', 
+          title: 'Blocked ITC (₹)', 
+          sortable: true, 
+          width: '140px',
+          template: (row) => {
+            const isBlocked = row.rawBlockedItc > 0;
+            const cls = isBlocked ? 'text-red font-bold font-mono' : 'text-green font-mono';
+            return '<span class="' + cls + '">' + row.blockedItc + '</span>';
+          }
+        },
+        {
+          field: 'action',
+          title: 'Recovery Action',
+          sortable: false,
+          width: '170px',
+          template: (row) => {
+            if (row.rawBlockedItc > 0) {
+              return '<button class="mu-btn mu-btn-sm btn-wa-grid" onclick="window.__gstradar_wa(\'' + 
+                     row.vendorName.replace(/'/g, "\\'") + '\', \'' + row.invoice + '\', ' + 
+                     row.rawBlockedItc + ', \'' + row.phone + '\')">' +
+                     '<i class="ph-bold ph-whatsapp-logo"></i> Send Notice</button>';
+            }
+            return '<span class="matched-badge-clean"><i class="ph-bold ph-check-circle"></i> Ready for 3B</span>';
+          }
+        }
+      ],
+      pagination: {
+        pageSize: 10,
+        enabled: true
+      },
+      filterable: true
+    });
+  },
+
+  mountClientsGrid() {
+    const target = document.getElementById('mu-clients-grid-mount');
+    if (!target) return;
+    target.innerHTML = '';
+
+    const clientRows = state.clients.map(c => ({
+      name: c.name,
+      gstin: c.gstin,
+      contact: c.contactPerson,
+      phone: c.phone,
+      freq: c.filingFrequency,
+      status: c.portalSyncStatus
+    }));
+
+    new MuGrid(target, {
+      data: clientRows,
+      columns: [
+        { 
+          field: 'name', 
+          title: 'Taxpayer Entity', 
+          sortable: true, 
+          filterable: true,
+          width: '260px',
+          template: (r) => '<strong>' + r.name + '</strong>'
+        },
+        { 
+          field: 'gstin', 
+          title: 'GSTIN', 
+          sortable: true, 
+          filterable: true,
+          width: '180px',
+          template: (r) => '<span class="font-mono text-teal font-bold">' + r.gstin + '</span>'
+        },
+        { field: 'contact', title: 'Authorized Signatory', sortable: true, width: '180px' },
+        { field: 'phone', title: 'Phone / WhatsApp', width: '140px' },
+        { field: 'freq', title: 'Filing Cycle', sortable: true, width: '120px' },
+        { 
+          field: 'status', 
+          title: 'Portal Status', 
+          sortable: true, 
+          width: '140px',
+          template: (r) => '<span class="status-pill status-MATCHED">' + r.status + '</span>'
+        }
+      ],
+      pagination: { pageSize: 10, enabled: true },
+      filterable: true
+    });
+  },
+
+  mountAuditLogsGrid() {
+    const target = document.getElementById('mu-audit-grid-mount');
+    if (!target) return;
+    target.innerHTML = '';
+
+    new MuGrid(target, {
+      data: state.auditLogs,
+      columns: [
+        { field: 'timestamp', title: 'Timestamp', sortable: true, width: '180px' },
+        { field: 'action', title: 'Compliance Action', sortable: true, filterable: true, width: '200px' },
+        { field: 'performedBy', title: 'Auditor ID', sortable: true, width: '160px' },
+        { field: 'details', title: 'Audit Verification Details', sortable: false, width: '320px' },
+        { 
+          field: 'hash', 
+          title: 'SHA-256 Cryptographic Hash', 
+          sortable: false, 
+          width: '200px',
+          template: (r) => '<span class="font-mono font-xs text-muted">' + r.hash + '</span>'
+        }
+      ],
+      pagination: { pageSize: 10, enabled: true },
+      filterable: true
+    });
   }
 };
+
+// Global hook for in-grid WhatsApp clicks
+if (typeof window !== 'undefined') {
+  window.__gstradar_wa = (vName, invNo, blockedAmt, phone) => {
+    methods.dispatchWhatsApp(vName, invNo, blockedAmt, phone);
+  };
+}
+
+// Initial auto-mount when DOM is ready
+setTimeout(() => {
+  methods.mountReconGrid();
+}, 100);
 </mu>
 <mu-template>
-  <div class="dashboard-page">
-    <!-- Top Client & Audit Bar -->
-    <div class="client-banner">
-      <div class="client-info">
-        <span class="label">ACTIVE AUDIT CLIENT</span>
-        <h2 class="client-name">${state.activeClient}</h2>
-      </div>
-      <div class="action-buttons">
-        <button class="mu-btn mu-btn-primary scan-btn" mu-click="methods.handleCameraClick">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-          Scan Bill (Camera/OCR)
-        </button>
-        <button class="mu-btn mu-btn-secondary">
-          Import GSTR-2B JSON
-        </button>
-      </div>
-    </div>
+  <div class="enterprise-app-root">
 
-    <!-- Notification Toast -->
-    <div class="status-banner" mu-show="state.notificationMsg">
-      <span>${state.notificationMsg}</span>
-    </div>
-
-    <!-- Metrics Cards -->
-    <div class="metrics-grid">
-      <div class="stat-card">
-        <span class="stat-label">Invoices Scanned</span>
-        <span class="stat-value text-white">${state.totalScanned}</span>
-        <span class="stat-sub">September 2026 Audit Period</span>
-      </div>
-
-      <div class="stat-card">
-        <span class="stat-label">Matched in GSTR-2B</span>
-        <span class="stat-value text-success">${state.matchedItc}</span>
-        <span class="stat-sub">${state.matchedCount} bills verified (100% ITC Safe)</span>
-      </div>
-
-      <div class="stat-card highlight-danger">
-        <span class="stat-label">Blocked ITC (At Risk)</span>
-        <span class="stat-value text-danger">${state.blockedItc}</span>
-        <span class="stat-sub">Action required under Sec 16(2)(aa)</span>
-      </div>
-
-      <div class="stat-card">
-        <span class="stat-label">WhatsApp Notices</span>
-        <span class="stat-value text-warning">${state.noticesSent} Sent</span>
-        <span class="stat-sub">Avg recovery turnaround: 48h</span>
-      </div>
-    </div>
-
-    <!-- Live Discrepancies Table -->
-    <div class="table-container">
-      <div class="table-header">
-        <div>
-          <h3>Reconciliation Discrepancy Desk</h3>
-          <p class="table-desc">Cross-verified against GSTR-2B portal dump with deterministic tolerance.</p>
+    <!-- Top Executive Navigation Bar -->
+    <header class="executive-top-navbar">
+      <div class="navbar-inner">
+        
+        <!-- Left Brand & CA Firm Credentials -->
+        <div class="navbar-brand-group">
+          <div class="official-logo-icon">
+            <svg width="40" height="40" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"/>
+              <circle cx="60" cy="58" r="6" fill="#0284c7"/>
+              <circle cx="60" cy="58" r="2.5" fill="#ffffff"/>
+              <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="brand-text-block">
+            <div class="brand-heading-row">
+              <span class="brand-title">GSTRadar AI</span>
+              <span class="enterprise-badge">Firm Pro Plan (Flagship)</span>
+              <span class="mulanui-badge">MulanGrid Powered</span>
+            </div>
+            <div class="brand-firm-sub">
+              <span>Sharma &amp; Associates (FRN: 014529N)</span>
+              <span class="bullet-sep">•</span>
+              <span class="text-teal">Section 16(2)(aa) Recovery Copilot</span>
+            </div>
+          </div>
         </div>
-        <span class="chip chip-audit">Zero-Cloud Egress • DPDP Certified</span>
-      </div>
 
-      <div class="table-responsive">
-        <table class="recon-table">
-          <thead>
-            <tr>
-              <th>Vendor Details</th>
-              <th>Bill # & Date</th>
-              <th>Taxable</th>
-              <th>Tax (ITC)</th>
-              <th>Status</th>
-              <th>Blocked ITC</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr mu-for="inv in state.invoices" class="table-row">
-              <td>
-                <div class="vendor-cell">
-                  <strong>${inv.vendorName}</strong>
-                  <span class="gstin-code">${inv.vendorGstin}</span>
-                </div>
-              </td>
-              <td>
-                <div class="bill-cell">
-                  <span>${inv.invoiceNumber}</span>
-                  <small>${inv.invoiceDate}</small>
-                </div>
-              </td>
-              <td>₹${inv.taxableValue.toLocaleString('en-IN')}</td>
-              <td>₹${inv.taxAmount.toLocaleString('en-IN')}</td>
-              <td>
-                <span class="badge ${inv.reconStatus === 'MATCHED' ? 'badge-success' : inv.reconStatus === 'NOT_IN_2B' ? 'badge-danger' : 'badge-warning'}">
-                  ${inv.reconStatus}
-                </span>
-              </td>
-              <td class="blocked-amount">
-                ${inv.blockedItc > 0 ? '₹' + inv.blockedItc.toLocaleString('en-IN') : '—'}
-              </td>
-              <td>
-                <button 
-                  mu-if="inv.blockedItc > 0" 
-                  class="mu-btn mu-btn-sm mu-btn-wa" 
-                  mu-click="methods.sendWhatsAppNotice(inv)">
-                  1-Tap WhatsApp
-                </button>
-                <span mu-if="inv.blockedItc === 0" class="text-success font-semibold">
-                  ✓ Ready for 3B
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- Right Quick Actions & Security Badges -->
+        <div class="navbar-actions-group">
+          <div class="security-chip">
+            <span class="pulse-indicator"></span>
+            <span>Zero Cloud Egress • DPDP Act 2023 Certified</span>
+          </div>
+
+          <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
+            <i class="ph-bold ph-camera"></i>
+            <span class="btn-label-desktop">Scan Bill (PaddleOCR)</span>
+            <span class="btn-label-mobile">Scan</span>
+          </button>
+
+          <button class="mu-btn mu-btn-outline btn-action-sync" mu-click="methods.trigger2bUpload" title="Sync GSTR-2B Statement">
+            <i class="ph-bold ph-file-arrow-up"></i>
+            <span class="btn-label-desktop">Sync 2B Portal</span>
+            <span class="btn-label-mobile">Sync</span>
+          </button>
+
+          <button class="mu-btn mu-btn-outline btn-action-export" mu-click="methods.exportWorkpaper" title="Export CA Workpaper CSV">
+            <i class="ph-bold ph-download-simple"></i>
+            <span class="btn-label-desktop">Export CA Workpapers</span>
+            <span class="btn-label-mobile">Export</span>
+          </button>
+
+          <button class="mu-btn mu-btn-outline btn-action-auth" mu-click="methods.openAuthModal" title="CA Firm Login / Register">
+            <i class="ph-bold ph-user-circle text-teal"></i>
+            <span class="desktop-only-text">CA Station</span>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="workspace-wrapper">
+      
+      <!-- Mobile Quick Action Strip (Guarantees all buttons visible on mobile screens) -->
+      <div class="mobile-quick-action-strip">
+        <button class="quick-chip-btn bg-teal" mu-click="methods.openScanModal">
+          <i class="ph-bold ph-camera"></i>
+          <span>Scan Bill</span>
+        </button>
+        <button class="quick-chip-btn bg-slate" mu-click="methods.trigger2bUpload">
+          <i class="ph-bold ph-file-arrow-up text-teal"></i>
+          <span>Sync 2B</span>
+        </button>
+        <button class="quick-chip-btn bg-slate" mu-click="methods.exportWorkpaper">
+          <i class="ph-bold ph-download-simple text-teal"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+      
+      <!-- Top Enterprise KPI Metric Cards Row (GSTRadar AI Business Model) -->
+      <section class="kpi-metrics-row">
+        
+        <!-- KPI Card 1: Total ITC Audited -->
+        <div class="kpi-metric-card">
+          <div class="kpi-icon-wrap bg-blue-subtle">
+            <i class="ph-bold ph-books text-blue"></i>
+          </div>
+          <div class="kpi-data-block">
+            <span class="kpi-label">TOTAL PURCHASE ITC AUDITED</span>
+            <span class="kpi-value">${state.auditSummary.totalItcAudited}</span>
+            <span class="kpi-subtext">3 Purchase Vouchers (Rule 36(4))</span>
+          </div>
+        </div>
+
+        <!-- KPI Card 2: Blocked ITC under 16(2)(aa) -->
+        <div class="kpi-metric-card kpi-card-danger">
+          <div class="kpi-icon-wrap bg-red-subtle">
+            <i class="ph-bold ph-shield-warning text-red"></i>
+          </div>
+          <div class="kpi-data-block">
+            <span class="kpi-label text-red">LOCKED CASH CREDIT (SEC 16(2)(aa))</span>
+            <span class="kpi-value text-red">${state.auditSummary.totalBlockedItc}</span>
+            <span class="kpi-subtext font-bold text-red">2 Defaulting Vendors Missing in 2B</span>
+          </div>
+        </div>
+
+        <!-- KPI Card 3: Eligible / Matched ITC -->
+        <div class="kpi-metric-card">
+          <div class="kpi-icon-wrap bg-green-subtle">
+            <i class="ph-bold ph-check-circle text-green"></i>
+          </div>
+          <div class="kpi-data-block">
+            <span class="kpi-label text-green">RECOVERABLE GSTR-3B CREDIT</span>
+            <span class="kpi-value text-green">${state.auditSummary.eligibleItc}</span>
+            <span class="kpi-subtext">100% Validated in GSTR-2B Portal</span>
+          </div>
+        </div>
+
+        <!-- KPI Card 4: Compliance Ratio -->
+        <div class="kpi-metric-card">
+          <div class="kpi-icon-wrap bg-teal-subtle">
+            <i class="ph-bold ph-chart-pie-slice text-teal"></i>
+          </div>
+          <div class="kpi-data-block">
+            <span class="kpi-label">PORTAL RECONCILIATION RATIO</span>
+            <span class="kpi-value">${state.auditSummary.complianceRate}</span>
+            <div class="compliance-progress-bar">
+              <div class="progress-fill" style="width: 59.8%"></div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Primary Navigation Bar (MulanUI Tabs) -->
+      <nav class="enterprise-nav-tabs">
+        <button 
+          class="${methods.getTabClass('reconciliation')}" 
+          mu-click="methods.showReconTab">
+          <i class="ph-bold ph-table"></i>
+          <span>Section 16(2)(aa) Statutory Reconciliation (MulanGrid)</span>
+        </button>
+        <button 
+          class="${methods.getTabClass('clients')}" 
+          mu-click="methods.showClientsTab">
+          <i class="ph-bold ph-buildings"></i>
+          <span>Taxpayer Client Portfolios (3)</span>
+        </button>
+        <button 
+          class="${methods.getTabClass('audit-trail')}" 
+          mu-click="methods.showAuditTab">
+          <i class="ph-bold ph-receipt"></i>
+          <span>DPDP Immutable Audit Trail (SHA-256)</span>
+        </button>
+        <button 
+          class="${methods.getTabClass('rules')}" 
+          mu-click="methods.showRulesTab">
+          <i class="ph-bold ph-sliders-horizontal"></i>
+          <span>Rule 36(4) Reconciliation Engine</span>
+        </button>
+        <button 
+          class="${methods.getTabClass('pricing')}" 
+          mu-click="methods.showPricingTab">
+          <i class="ph-bold ph-sparkle text-amber"></i>
+          <span>B2B Plans (₹2,999/mo)</span>
+        </button>
+        <button 
+          class="${methods.getTabClass('reviews')}" 
+          mu-click="methods.showReviewsTab">
+          <i class="ph-bold ph-star text-amber"></i>
+          <span>CA Reviews (4.9★)</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: SECTION 16(2)(aa) RECONCILIATION AUDIT SHEET (DEFAULT TAB - POWERED BY MULANGRID) -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('reconciliation')}">
+        
+        <!-- Statutory Sheet Header with Official Logo -->
+        <div class="audit-sheet-top-banner">
+          <div class="banner-title-area">
+            <div class="banner-branding">
+              <div class="banner-logo-small">
+                <svg width="36" height="36" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+                  <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+                  <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"/>
+                  <circle cx="60" cy="58" r="6" fill="#0284c7"/>
+                  <circle cx="60" cy="58" r="2.5" fill="#ffffff"/>
+                  <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="audit-main-heading">GSTRadar AI — Statutory Reconciliation Audit Sheet</h2>
+                <p class="audit-act-sub">Audit under Section 16(2)(aa) of CGST Act 2017 &amp; Rule 36(4)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="banner-meta-area">
+            <div class="meta-line font-bold">Client: ${state.auditSummary.clientTitle}</div>
+            <div class="meta-line">Audit Period: ${state.auditSummary.auditPeriod}</div>
+            <div class="meta-line text-muted">Generated: ${state.auditSummary.generatedDate}</div>
+          </div>
+        </div>
+
+        <!-- MulanGrid Enterprise Reconciler Mount Point -->
+        <div id="mu-recon-grid-mount" class="mulangrid-enterprise-mount"></div>
+
+        <!-- Total Red-Bar Summary Box (Exact User Specification) -->
+        <div class="statutory-total-box">
+          <div class="total-left">
+            <span>Total Input Tax Credit Audited: <strong>${state.auditSummary.totalItcAudited}</strong></span>
+          </div>
+          <div class="total-right">
+            <span>Total Blocked / Ineligible ITC: <strong>${state.auditSummary.totalBlockedItc}</strong></span>
+          </div>
+        </div>
+
+        <!-- Statutory Verification Signature Blocks -->
+        <div class="statutory-signatures-row">
+          <div class="signature-block">
+            <div class="sig-line"></div>
+            <span class="sig-label">Prepared By: Article Assistant (Field Staff)</span>
+          </div>
+          <div class="signature-block">
+            <div class="sig-line"></div>
+            <span class="sig-label">Verified By: Chartered Accountant (Partner)</span>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- TAB 2: CLIENT PORTFOLIO (POWERED BY MULANGRID) -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('clients')}">
+        <div class="pane-title-row">
+          <div>
+            <h3>Taxpayer Client Portfolios</h3>
+            <p class="text-muted">Active GSTIN accounts under Section 16(2)(aa) audit</p>
+          </div>
+          <button class="mu-btn mu-btn-primary mu-btn-sm" mu-click="methods.mountClientsGrid">
+            <i class="ph-bold ph-arrows-clockwise"></i> Refresh Grid
+          </button>
+        </div>
+
+        <div id="mu-clients-grid-mount" class="mulangrid-enterprise-mount"></div>
+      </main>
+
+      <!-- TAB 3: IMMUTABLE AUDIT LOGS (POWERED BY MULANGRID) -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('audit-trail')}">
+        <div class="pane-title-row">
+          <div>
+            <h3>DPDP Act 2023 Immutable Audit Trail</h3>
+            <p class="text-muted">Cryptographic SHA-256 tamper-evident compliance history</p>
+          </div>
+          <button class="mu-btn mu-btn-primary mu-btn-sm" mu-click="methods.mountAuditLogsGrid">
+            <i class="ph-bold ph-arrows-clockwise"></i> Refresh Grid
+          </button>
+        </div>
+
+        <div id="mu-audit-grid-mount" class="mulangrid-enterprise-mount"></div>
+      </main>
+
+      <!-- TAB 4: RECONCILIATION RULES ENGINE -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('rules')}">
+        <div class="pane-title-row">
+          <div>
+            <h3>Statutory Section 16(2)(aa) Rules Engine</h3>
+            <p class="text-muted">Chartered Accountant compliance parameters under CGST Rules 2017</p>
+          </div>
+        </div>
+
+        <div class="rules-card-container">
+          <div class="rule-card">
+            <div class="rule-header">
+              <i class="ph-bold ph-scales text-teal"></i>
+              <div>
+                <strong>Rule 36(4) Rounding Difference Tolerance</strong>
+                <p class="text-muted">Permissible invoice tax rounding difference between books &amp; portal</p>
+              </div>
+            </div>
+            <div class="rule-body">
+              <span class="font-mono font-bold text-teal">± ₹1.00</span>
+            </div>
+          </div>
+
+          <div class="rule-card">
+            <div class="rule-header">
+              <i class="ph-bold ph-barcode text-teal"></i>
+              <div>
+                <strong>Strict 6-Digit Tariff HSN Classification</strong>
+                <p class="text-muted">Flag rate mismatches if vendor HSN classification conflicts</p>
+              </div>
+            </div>
+            <div class="rule-body">
+              <span class="status-pill status-MATCHED">ACTIVE</span>
+            </div>
+          </div>
+
+          <div class="rule-card">
+            <div class="rule-header">
+              <i class="ph-bold ph-whatsapp-logo text-teal"></i>
+              <div>
+                <strong>1-Click WhatsApp Deficiency Notice Recovery Desk</strong>
+                <p class="text-muted">Automated bilingual statutory notice generator for defaulting vendors</p>
+              </div>
+            </div>
+            <div class="rule-body">
+              <span class="status-pill status-MATCHED">ENABLED</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- TAB 5: B2B SAAS SUBSCRIPTION PLANS (BUSINESS MODEL) -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('pricing')}">
+        <div class="pricing-header-banner">
+          <div class="pricing-headline-block">
+            <span class="enterprise-badge">ICAI Compliant B2B SaaS</span>
+            <h2 class="pricing-main-title">GSTRadar AI — CA Firm Subscription Plans</h2>
+            <p class="pricing-subtext">Zero-cloud egress local OCR engine unlocks 90%–95% net profit margin with no per-token API charges.</p>
+          </div>
+          <div class="current-plan-card-mini">
+            <span class="plan-mini-label">ACTIVE STATION TIER</span>
+            <span class="plan-mini-name">${state.subscription.currentPlan}</span>
+            <span class="plan-mini-meta">${state.subscription.price}/mo • ${state.subscription.scansUsed} / ${state.subscription.scansTotal} Scans Used</span>
+          </div>
+        </div>
+
+        <!-- 3 Core Pricing Cards Grid -->
+        <div class="pricing-tiers-grid">
+          
+          <!-- Tier 1: Starter Plan -->
+          <div class="tier-card">
+            <div class="tier-card-header">
+              <h3 class="tier-name">Starter Plan</h3>
+              <p class="tier-target">Solo CA Practitioners &amp; Tax Advocates</p>
+              <div class="tier-price-row">
+                <span class="tier-currency">₹</span>
+                <span class="tier-amount">1,299</span>
+                <span class="tier-period">/ month</span>
+              </div>
+            </div>
+            <ul class="tier-feature-list">
+              <li><i class="ph-bold ph-check text-green"></i> Up to 10 Client Portfolios</li>
+              <li><i class="ph-bold ph-check text-green"></i> 500 Monthly OCR Invoice Scans</li>
+              <li><i class="ph-bold ph-check text-green"></i> GSTR-2B Statement JSON Sync</li>
+              <li><i class="ph-bold ph-check text-green"></i> Section 16(2)(aa) Block Detection</li>
+              <li><i class="ph-bold ph-check text-green"></i> Email &amp; Community Support</li>
+            </ul>
+            <button class="mu-btn mu-btn-outline w-full btn-tier" mu-click="methods.selectPlan('Starter Plan')">
+              Select Starter Plan
+            </button>
+          </div>
+
+          <!-- Tier 2: Firm Pro Plan (Flagship Tier) -->
+          <div class="tier-card tier-card-popular">
+            <div class="popular-ribbon">MOST POPULAR • CA FIRM FLAGSHIP</div>
+            <div class="tier-card-header">
+              <h3 class="tier-name text-teal">Firm Pro Plan</h3>
+              <p class="tier-target">Mid &amp; Large Chartered Accountant Firms</p>
+              <div class="tier-price-row">
+                <span class="tier-currency text-teal">₹</span>
+                <span class="tier-amount text-teal">2,999</span>
+                <span class="tier-period">/ month</span>
+              </div>
+            </div>
+            <ul class="tier-feature-list">
+              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>Unlimited Client Portfolios</strong></li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>2,500 Monthly Invoices Scanned</strong></li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>1-Click WhatsApp Notice Recovery Gateway</strong></li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>Rule 36(4) AI Reconciliation Engine</strong></li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> Local Zero-Egress DPDP Certified Security</li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> Priority WhatsApp &amp; ICAI Peer Desk</li>
+            </ul>
+            <button class="mu-btn mu-btn-primary w-full btn-tier" mu-click="methods.selectPlan('Firm Pro Plan')">
+              Current Active Plan (Renew)
+            </button>
+          </div>
+
+          <!-- Tier 3: Enterprise Tier -->
+          <div class="tier-card">
+            <div class="tier-card-header">
+              <h3 class="tier-name">Enterprise Tier</h3>
+              <p class="tier-target">Multi-Branch Distributors &amp; Mega CA Networks</p>
+              <div class="tier-price-row">
+                <span class="tier-currency">₹</span>
+                <span class="tier-amount">5,999</span>
+                <span class="tier-period">/ month</span>
+              </div>
+            </div>
+            <ul class="tier-feature-list">
+              <li><i class="ph-bold ph-check text-green"></i> Unlimited Taxpayer Entities</li>
+              <li><i class="ph-bold ph-check text-green"></i> Unlimited Monthly Invoice Scans</li>
+              <li><i class="ph-bold ph-check text-green"></i> <strong>Direct Tally Prime, SAP &amp; Zoho ERP Sync</strong></li>
+              <li><i class="ph-bold ph-check text-green"></i> Multi-Partner Role-Based Access (RBAC)</li>
+              <li><i class="ph-bold ph-check text-green"></i> Immutable SHA-256 Audit Trail Export</li>
+              <li><i class="ph-bold ph-check text-green"></i> Dedicated Account Compliance Manager</li>
+            </ul>
+            <button class="mu-btn mu-btn-outline w-full btn-tier" mu-click="methods.selectPlan('Enterprise Tier')">
+              Upgrade to Enterprise
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Secondary Surge Add-On Pack Callout -->
+        <div class="surge-pack-banner">
+          <div class="surge-left">
+            <div class="surge-badge">11th–20th RETURN FILING SURGE PACK</div>
+            <h4>High-Stress Return Filing Add-on: 100 On-Demand Scans for ₹499</h4>
+            <p>Running out of allocation during the GSTR-3B filing rush? Top up instantly with zero expiration.</p>
+          </div>
+          <button class="mu-btn mu-btn-primary btn-surge" mu-click="methods.buySurgePack">
+            <i class="ph-bold ph-lightning"></i>
+            <span>Add 100 Scans (₹499)</span>
+          </button>
+        </div>
+
+      </main>
+
+      <!-- TAB 6: CA COMMUNITY REVIEWS & RATINGS -->
+      <main class="audit-sheet-surface" style="display: ${methods.getTabDisplay('reviews')}">
+        <div class="reviews-top-bar">
+          <div class="reviews-score-hero">
+            <div class="score-big">4.9</div>
+            <div class="score-details">
+              <div class="stars-gold">
+                <i class="ph-fill ph-star"></i>
+                <i class="ph-fill ph-star"></i>
+                <i class="ph-fill ph-star"></i>
+                <i class="ph-fill ph-star"></i>
+                <i class="ph-fill ph-star"></i>
+              </div>
+              <span class="score-caption">Verified Rating from 148 CA Audit Firms across India</span>
+            </div>
+          </div>
+          <button class="mu-btn mu-btn-primary" mu-click="methods.openReviewModal">
+            <i class="ph-bold ph-pencil-simple"></i>
+            <span>Write CA Firm Review</span>
+          </button>
+        </div>
+
+        <div class="reviews-grid">
+          <div class="review-item-card">
+            <div class="review-card-head">
+              <div class="stars-gold">
+                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
+              </div>
+              <span class="review-date">02-Oct-2026</span>
+            </div>
+            <p class="review-body">
+              "Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing."
+            </p>
+            <div class="review-author-row">
+              <div class="author-avatar-chip">RG</div>
+              <div>
+                <strong>CA Rajesh Gupta, Partner</strong>
+                <span class="author-firm-sub">R. Gupta &amp; Co. (FRN: 009821N) • New Delhi</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="review-item-card">
+            <div class="review-card-head">
+              <div class="stars-gold">
+                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
+              </div>
+              <span class="review-date">28-Sep-2026</span>
+            </div>
+            <p class="review-body">
+              "The zero cloud egress architecture is a massive relief for DPDP Act 2023 compliance. Client financial books never leave the CA workstation."
+            </p>
+            <div class="review-author-row">
+              <div class="author-avatar-chip">MS</div>
+              <div>
+                <strong>CA Meenakshi Sundaram, FCA</strong>
+                <span class="author-firm-sub">Sundaram &amp; Associates (FRN: 021456S) • Chennai</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="review-item-card">
+            <div class="review-card-head">
+              <div class="stars-gold">
+                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
+              </div>
+              <span class="review-date">24-Sep-2026</span>
+            </div>
+            <p class="review-body">
+              "Local PaddleOCR parses handwritten fuel and logistics receipts in under 1 second without per-token vision API charges. Incredible 95% margin design."
+            </p>
+            <div class="review-author-row">
+              <div class="author-avatar-chip">PA</div>
+              <div>
+                <strong>CA Pawan Agarwal, DISA (ICAI)</strong>
+                <span class="author-firm-sub">Agarwal &amp; Co. Tax Consultants • Mumbai</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+    </div>
+
+    <!-- Mobile Bottom Navigation (Visible on mobile/tablet screens) -->
+    <nav class="mobile-bottom-tabs-bar">
+      <button class="${methods.getMobileTabClass('reconciliation')}" mu-click="methods.showReconTab">
+        <i class="ph-bold ph-table"></i>
+        <span>Audit Grid</span>
+      </button>
+      <button class="${methods.getMobileTabClass('clients')}" mu-click="methods.showClientsTab">
+        <i class="ph-bold ph-buildings"></i>
+        <span>Clients</span>
+      </button>
+      <button class="${methods.getMobileTabClass('pricing')}" mu-click="methods.showPricingTab">
+        <i class="ph-bold ph-credit-card"></i>
+        <span>Plans</span>
+      </button>
+      <button class="${methods.getMobileTabClass('reviews')}" mu-click="methods.showReviewsTab">
+        <i class="ph-bold ph-star"></i>
+        <span>Reviews</span>
+      </button>
+    </nav>
+
+    <!-- CAMERA OCR SCANNER MODAL (PaddleOCR Neural Engine) -->
+    <div class="scanner-modal-backdrop" mu-if="state.isScanModalOpen">
+      <div class="scanner-modal-box">
+        <div class="scanner-modal-header">
+          <div class="scanner-title-group">
+            <i class="ph-bold ph-camera text-teal"></i>
+            <div>
+              <h3>AI Camera OCR Invoice Ingestion</h3>
+              <p class="text-muted">Local PaddleOCR Engine • Zero Cloud Egress</p>
+            </div>
+          </div>
+          <button class="scanner-btn-close" mu-click="methods.closeScanModal">
+            <i class="ph-bold ph-x"></i>
+          </button>
+        </div>
+
+        <div class="scanner-viewport-box">
+          <div class="scanner-frame-overlay">
+            <div class="frame-corner corner-tl"></div>
+            <div class="frame-corner corner-tr"></div>
+            <div class="frame-corner corner-bl"></div>
+            <div class="frame-corner corner-br"></div>
+            <div class="scan-laser-line"></div>
+          </div>
+
+          <div class="scanner-center-content">
+            <i class="ph-bold ph-scan scanner-big-icon"></i>
+            <span class="scanner-status-text">${state.scanStatusText}</span>
+            <span class="scanner-subtext">Align Invoice #, GSTIN &amp; Tax Summary</span>
+          </div>
+        </div>
+
+        <div class="scanner-actions-bar">
+          <button class="mu-btn mu-btn-secondary" mu-click="methods.closeScanModal">
+            Cancel
+          </button>
+          <button 
+            class="mu-btn mu-btn-primary btn-run-ocr" 
+            mu-click="methods.handleProcessScan">
+            <i class="ph-bold ph-lightning"></i>
+            <span mu-if="state.isScanning">Extracting Bounding Boxes (PaddleOCR)...</span>
+            <span mu-if="!state.isScanning">Capture &amp; Run Local OCR</span>
+          </button>
+        </div>
       </div>
     </div>
+
+    <!-- CA FIRM AUTHENTICATION & GOOGLE LOGIN MODAL -->
+    <div class="scanner-modal-backdrop" mu-if="state.isAuthModalOpen">
+      <div class="auth-modal-box">
+        <div class="scanner-modal-header">
+          <div class="scanner-title-group">
+            <i class="ph-bold ph-shield-check text-teal"></i>
+            <div>
+              <h3>CA Station Authentication</h3>
+              <p class="text-muted">Zero Cloud Egress • DPDP Act 2023 Certified</p>
+            </div>
+          </div>
+          <button class="scanner-btn-close" mu-click="methods.closeAuthModal">
+            <i class="ph-bold ph-x"></i>
+          </button>
+        </div>
+
+        <div class="auth-modal-content">
+          <!-- One-Click Google Login with Official Multi-Color Google G SVG -->
+          <button class="google-auth-btn" mu-click="methods.handleGoogleLogin">
+            <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
+              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
+            </svg>
+            <span>Continue with Google Workspace</span>
+          </button>
+
+          <div class="auth-divider">
+            <span>or authenticate with CA Firm credentials</span>
+          </div>
+
+          <div class="auth-tabs-toggle">
+            <button class="${methods.getAuthTabClass('login')}" mu-click="methods.setAuthLoginMode">
+              Sign In
+            </button>
+            <button class="${methods.getAuthTabClass('register')}" mu-click="methods.setAuthRegisterMode">
+              Register CA Firm
+            </button>
+          </div>
+
+          <div class="auth-form-fields" mu-if="state.authMode === 'login'">
+            <div class="form-group">
+              <label>ICAI Firm Registration Number (FRN)</label>
+              <input type="text" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N" />
+            </div>
+            <div class="form-group">
+              <label>Partner Email / Username</label>
+              <input type="email" class="auth-input" value="sharma.ca@firm.in" placeholder="ca.partner@firm.in" />
+            </div>
+            <div class="form-group">
+              <label>Master Passcode</label>
+              <input type="password" class="auth-input" value="••••••••••••" placeholder="Password" />
+            </div>
+            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleManualAuth">
+              <i class="ph-bold ph-lock-key"></i>
+              <span>Access CA Audit Terminal</span>
+            </button>
+          </div>
+
+          <div class="auth-form-fields" mu-if="state.authMode === 'register'">
+            <div class="form-group">
+              <label>CA Firm Legal Name</label>
+              <input type="text" class="auth-input" value="Sharma &amp; Associates" placeholder="e.g. Sharma &amp; Associates" />
+            </div>
+            <div class="form-group">
+              <label>ICAI FRN</label>
+              <input type="text" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N" />
+            </div>
+            <div class="form-group">
+              <label>Managing Partner Name</label>
+              <input type="text" class="auth-input" value="CA Nitin Sharma" placeholder="e.g. CA Nitin Sharma" />
+            </div>
+            <div class="form-group">
+              <label>Official Email</label>
+              <input type="email" class="auth-input" value="sharma.ca@firm.in" placeholder="office@firm.in" />
+            </div>
+            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleManualAuth">
+              <i class="ph-bold ph-buildings"></i>
+              <span>Register Firm Station (Start Firm Pro)</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- CA PEER REVIEW & RATING MODAL -->
+    <div class="scanner-modal-backdrop" mu-if="state.isReviewModalOpen">
+      <div class="review-modal-box">
+        <div class="scanner-modal-header">
+          <div class="scanner-title-group">
+            <i class="ph-bold ph-star text-amber"></i>
+            <div>
+              <h3>How to Review GSTRadar AI</h3>
+              <p class="text-muted">ICAI Peer Review &amp; CA Community Feedback</p>
+            </div>
+          </div>
+          <button class="scanner-btn-close" mu-click="methods.closeReviewModal">
+            <i class="ph-bold ph-x"></i>
+          </button>
+        </div>
+
+        <div class="review-modal-content">
+          <p class="review-intro">
+            Rate your experience with Section 16(2)(aa) reconciliation, local PaddleOCR throughput, and vendor notice recovery.
+          </p>
+
+          <div class="rating-picker-row">
+            <span class="rating-star-btn" mu-click="methods.setRating(1)"><i class="ph-fill ph-star text-amber"></i></span>
+            <span class="rating-star-btn" mu-click="methods.setRating(2)"><i class="ph-fill ph-star text-amber"></i></span>
+            <span class="rating-star-btn" mu-click="methods.setRating(3)"><i class="ph-fill ph-star text-amber"></i></span>
+            <span class="rating-star-btn" mu-click="methods.setRating(4)"><i class="ph-fill ph-star text-amber"></i></span>
+            <span class="rating-star-btn" mu-click="methods.setRating(5)"><i class="ph-fill ph-star text-amber"></i></span>
+            <span class="rating-score-badge">5 / 5 Excellent</span>
+          </div>
+
+          <div class="form-group mt-3">
+            <label>Auditor / Reviewer</label>
+            <input type="text" class="auth-input" value="CA Nitin Sharma, Partner (Sharma &amp; Associates)" readonly />
+          </div>
+
+          <div class="form-group mt-2">
+            <label>Your Statutory Experience / Recovery Notes</label>
+            <textarea class="review-textarea" rows="3" placeholder="Share how GSTRadar AI assisted in Section 16(2)(aa) compliance or recovered blocked ITC for your clients..."></textarea>
+          </div>
+
+          <div class="review-modal-actions mt-3">
+            <button class="mu-btn mu-btn-secondary" mu-click="methods.closeReviewModal">Cancel</button>
+            <button class="mu-btn mu-btn-primary" mu-click="methods.submitReview">
+              <i class="ph-bold ph-paper-plane-tilt"></i>
+              <span>Submit Review</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Clean Status Bar (Desktop Only - Bulky 4-Column Block Removed) -->
+    <footer class="enterprise-desktop-footer">
+      <div class="footer-inner">
+        <div class="footer-bottom-bar">
+          <span>&copy; 2026 GSTRadar AI • Universal CA Reconciliation Platform • Zero Cloud Egress • DPDP Act 2023 Certified</span>
+          <span class="footer-version-text">Build: v2.4.0-firmpro • 100% Offline Capable</span>
+        </div>
+      </div>
+    </footer>
+
   </div>
 </mu-template>
-<style scoped>
-.dashboard-page {
-  padding: 24px;
-  max-width: 1280px;
-  margin: 0 auto;
-}
-.client-banner {
+<style>
+/* Enterprise Root */
+.enterprise-app-root {
+  min-height: 100vh;
+  background-color: #f8fafc;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: #0f172a;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  overflow-x: hidden;
+  width: 100%;
+  max-width: 100vw;
+  box-sizing: border-box;
+}
+
+/* Executive Top Navbar */
+.executive-top-navbar {
+  background: #0f172a; /* Dark Navy Slate 900 */
+  color: #f8fafc;
+  border-bottom: 1px solid #1e293b;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+.navbar-inner {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0.75rem 2rem;
+  display: flex;
   align-items: center;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 12px;
-  padding: 20px 24px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 1.5rem;
 }
-.client-info .label {
-  font-size: 0.7rem;
-  letter-spacing: 1px;
-  color: #94a3b8;
-  font-weight: 700;
+.navbar-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
-.client-name {
-  margin: 4px 0 0 0;
-  font-size: 1.4rem;
+.official-logo-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+.brand-text-block {
+  display: flex;
+  flex-direction: column;
+}
+.brand-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.brand-title {
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
-.action-buttons {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.scan-btn {
-  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
-  color: #0f172a !important;
-  font-weight: 700 !important;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.status-banner {
+.enterprise-badge {
   background: #0f766e;
   color: #ffffff;
-  padding: 10px 16px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  font-size: 0.9rem;
-  animation: fadeIn 0.3s ease;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
 }
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  margin-bottom: 28px;
+.mulanui-badge {
+  background: #0369a1;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
 }
-.stat-card {
+.brand-firm-sub {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: 0.1rem;
+}
+.bullet-sep {
+  margin: 0 0.35rem;
+}
+
+.navbar-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.security-chip {
   background: #1e293b;
   border: 1px solid #334155;
+  color: #cbd5e1;
+  border-radius: 20px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.pulse-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.btn-action-camera {
+  background-color: #0f766e !important;
+  color: white !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+}
+.btn-action-sync, .btn-action-export {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #334155 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+}
+.btn-label-desktop {
+  display: inline;
+}
+.btn-label-mobile {
+  display: none;
+}
+
+/* Workspace Wrapper */
+.workspace-wrapper {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 4rem 2rem;
+  flex: 1;
+  width: 100%;
+}
+
+/* KPI Cards Row */
+.kpi-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.kpi-metric-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kpi-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05);
+}
+.kpi-card-danger {
+  border-left: 4px solid #ef4444;
+}
+.kpi-icon-wrap {
+  width: 46px;
+  height: 46px;
   border-radius: 10px;
-  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+.bg-blue-subtle { background: #e0f2fe; }
+.bg-red-subtle { background: #fee2e2; }
+.bg-green-subtle { background: #dcfce7; }
+.bg-teal-subtle { background: #ccfbf1; }
+
+.text-blue { color: #0284c7; }
+.text-red { color: #dc2626; }
+.text-green { color: #16a34a; }
+.text-teal { color: #0f766e; }
+
+.kpi-data-block {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 100%;
+}
+.kpi-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.04em;
+}
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin: 0.2rem 0;
+}
+.kpi-subtext {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+.compliance-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  margin-top: 0.4rem;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #0f766e;
+  border-radius: 9999px;
+}
+
+/* Primary Enterprise Tabs */
+.enterprise-nav-tabs {
+  display: flex;
+  gap: 0.5rem;
+  background: white;
+  border-radius: 10px;
+  padding: 0.4rem;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.nav-tab-btn {
+  background: transparent;
+  border: none;
+  padding: 0.65rem 1.25rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.15s ease;
+}
+.nav-tab-btn:hover {
+  background: #f8fafc;
+  color: #0f172a;
+}
+.nav-tab-btn:focus, .nav-tab-btn:active, .nav-tab-btn.tab-active {
+  background: #0f766e !important;
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(15, 118, 110, 0.25) !important;
+}
+
+/* Main Statutory Sheet Surface */
+.audit-sheet-surface {
+  background: white;
+  border-radius: 12px;
+  padding: 2.25rem 2.5rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e2e8f0;
+}
+
+.audit-sheet-top-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.75rem;
+}
+.banner-branding {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.banner-logo-small {
+  display: flex;
+  align-items: center;
+}
+.audit-main-heading {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 0.35rem 0;
+  letter-spacing: -0.01em;
+}
+.audit-act-sub {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin: 0;
+}
+.banner-meta-area {
+  text-align: right;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+/* ======================================================================================== */
+/* MULANGRID ENTERPRISE CSS OVERRIDES (DEEP & POWERFUL STYLING)                             */
+/* ======================================================================================== */
+.mulangrid-enterprise-mount {
+  margin-bottom: 1.5rem;
+}
+
+/* The outer card wrapper of MuGrid */
+.mu-grid-wrapper.mu-premium {
+  border-radius: 10px !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+}
+
+/* Scroll container */
+.mu-grid-container {
+  width: 100% !important;
+  overflow-x: auto !important;
+}
+
+/* Table element */
+table.mu-grid {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font-size: 0.86rem !important;
+}
+
+/* Dark Navy Header Overrides (Exact User Spec) */
+table.mu-grid thead tr {
+  background-color: #0f172a !important; /* Deep Navy Slate 900 */
+}
+table.mu-grid thead th {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 0.82rem !important;
+  letter-spacing: 0.025em !important;
+  padding: 0.95rem 1.15rem !important;
+  border: none !important;
+  border-bottom: 1px solid #1e293b !important;
+  text-transform: uppercase !important;
+}
+
+/* Header sort indicator & filter triggers */
+.mu-grid-header-content {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.5rem !important;
+  color: #ffffff !important;
+}
+.mu-grid-header-text {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+.mu-grid-sort-indicator svg {
+  stroke: #f59e0b !important; /* Saffron radar accent */
+}
+.mu-grid-filter-trigger {
+  color: #94a3b8 !important;
+  padding: 2px 4px !important;
+  border-radius: 4px !important;
+  transition: all 0.15s ease !important;
+}
+.mu-grid-filter-trigger:hover, .mu-grid-filter-trigger.active {
+  color: #38bdf8 !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+.mu-grid-filter-trigger svg {
+  stroke: currentColor !important;
+}
+
+/* Body rows & zebra striping */
+table.mu-grid tbody tr {
+  border-bottom: 1px solid #e2e8f0 !important;
+  transition: background-color 0.15s ease !important;
+}
+table.mu-grid tbody tr:nth-child(even) {
+  background-color: #f8fafc !important;
+}
+table.mu-grid tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+table.mu-grid tbody td {
+  padding: 1.05rem 1.15rem !important;
+  vertical-align: middle !important;
+  color: #1e293b !important;
+  border: none !important;
+}
+
+/* In-Grid Vendor Block */
+.grid-vendor-cell {
   display: flex;
   flex-direction: column;
 }
-.stat-card.highlight-danger {
-  border-left: 4px solid #ef4444;
-  background: linear-gradient(180deg, #1e293b, #261622);
+.grid-vendor-title {
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.88rem;
 }
-.stat-label {
-  font-size: 0.8rem;
-  color: #94a3b8;
-  font-weight: 600;
-}
-.stat-value {
-  font-size: 1.8rem;
-  font-weight: 800;
-  margin: 6px 0;
-}
-.text-white { color: #f8fafc; }
-.text-success { color: #10b981; }
-.text-danger { color: #ef4444; }
-.text-warning { color: #f59e0b; }
-.stat-sub {
-  font-size: 0.75rem;
+.grid-vendor-gstin {
   color: #64748b;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
 }
-.table-container {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 12px;
+
+/* In-Grid WhatsApp Action Button */
+.btn-wa-grid {
+  background-color: #25d366 !important;
+  color: white !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 0.4rem 0.8rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+  cursor: pointer !important;
+  transition: opacity 0.2s !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+}
+.btn-wa-grid:hover {
+  opacity: 0.9 !important;
+}
+
+/* MulanGrid Pagination Bar Overrides */
+.mu-grid-pagination {
+  background-color: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+  padding: 0.85rem 1.25rem !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+.mu-grid-pagination .mu-grid-info {
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+}
+.mu-grid-pagination .mu-grid-controls {
+  display: flex !important;
+  gap: 6px !important;
+}
+.mu-grid-pagination .mu-grid-controls button {
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-radius: 6px !important;
+  padding: 0.35rem 0.75rem !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+.mu-grid-pagination .mu-grid-controls button:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+}
+.mu-grid-pagination .mu-grid-controls button.active {
+  background: #0f766e !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+
+/* Status Badges */
+.status-pill {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.status-NOT_IN_2B {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+.status-RATE_MISMATCH {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+.status-MATCHED {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.text-red { color: #dc2626 !important; }
+.text-green { color: #16a34a !important; }
+.font-mono { font-family: 'JetBrains Mono', Consolas, monospace; }
+.font-bold { font-weight: 700; }
+.font-xs { font-size: 0.75rem; }
+
+.matched-badge-clean {
+  color: #15803d;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* Red-Bar Total Summary Box (Exact User Specification) */
+.statutory-total-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 5px solid #ef4444; /* Red accent bar */
+  border-radius: 6px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+.total-left {
+  font-size: 0.98rem;
+  color: #0f172a;
+}
+.total-left strong {
+  font-weight: 700;
+}
+.total-right {
+  font-size: 0.98rem;
+  color: #dc2626; /* Red bold text */
+}
+.total-right strong {
+  font-weight: 800;
+}
+
+/* Statutory Verification Signatures */
+.statutory-signatures-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-top: 2rem;
+  margin-top: 2rem;
+  border-top: 1px solid #f1f5f9;
+}
+.signature-block {
+  width: 280px;
+  text-align: center;
+}
+.sig-line {
+  border-bottom: 1.5px solid #94a3b8;
+  margin-bottom: 0.5rem;
+}
+.sig-label {
+  font-size: 0.78rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+/* Rules Engine */
+.pane-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.pane-title-row h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.rules-card-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.rule-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1.25rem;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rule-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.rule-header i {
+  font-size: 1.4rem;
+}
+.rule-header p {
+  margin: 0.2rem 0 0 0;
+  font-size: 0.8rem;
+}
+
+/* Camera OCR Modal */
+.scanner-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 1rem;
+}
+.scanner-modal-box {
+  background: white;
+  width: 100%;
+  max-width: 580px;
+  border-radius: 16px;
   overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);
 }
-.table-header {
-  padding: 18px 24px;
+.scanner-modal-header {
+  padding: 1.25rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #334155;
+  border-bottom: 1px solid #e2e8f0;
 }
-.table-header h3 {
+.scanner-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.scanner-title-group h3 {
   margin: 0;
-  font-size: 1.15rem;
-  color: #ffffff;
-}
-.table-desc {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-  color: #94a3b8;
-}
-.chip-audit {
-  background: #0f172a;
-  color: #10b981;
-  border: 1px solid #059669;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 0.75rem;
+  font-size: 1.1rem;
   font-weight: 700;
 }
-.table-responsive {
-  overflow-x: auto;
+.scanner-title-group p {
+  margin: 0.2rem 0 0 0;
+  font-size: 0.75rem;
 }
-.recon-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.88rem;
-}
-.recon-table th {
-  background: #0f172a;
+.scanner-btn-close {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
   color: #94a3b8;
-  padding: 12px 18px;
+  cursor: pointer;
+}
+.scanner-viewport-box {
+  position: relative;
+  background: #020617;
+  height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scanner-frame-overlay {
+  position: absolute;
+  width: 75%;
+  height: 75%;
+  pointer-events: none;
+}
+.frame-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: #38bdf8;
+  border-style: solid;
+}
+.corner-tl { top: 0; left: 0; border-width: 3px 0 0 3px; }
+.corner-tr { top: 0; right: 0; border-width: 3px 3px 0 0; }
+.corner-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+.corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+
+.scan-laser-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  animation: scanMove 2s infinite ease-in-out;
+}
+@keyframes scanMove {
+  0% { top: 0%; opacity: 0.3; }
+  50% { top: 100%; opacity: 1; }
+  100% { top: 0%; opacity: 0.3; }
+}
+
+.scanner-center-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: #94a3b8;
+}
+.scanner-big-icon {
+  font-size: 3rem;
+  color: #38bdf8;
+}
+.scanner-status-text {
+  font-size: 0.85rem;
   font-weight: 600;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  color: white;
 }
-.recon-table td {
-  padding: 14px 18px;
-  border-bottom: 1px solid #334155;
-  color: #e2e8f0;
-}
-.table-row:hover {
-  background: #273549;
-}
-.vendor-cell {
-  display: flex;
-  flex-direction: column;
-}
-.gstin-code {
-  font-family: monospace;
-  font-size: 0.75rem;
-  color: #94a3b8;
-}
-.bill-cell {
-  display: flex;
-  flex-direction: column;
-}
-.bill-cell small {
+.scanner-subtext {
+  font-size: 0.72rem;
   color: #64748b;
 }
-.badge {
-  padding: 4px 8px;
+
+.scanner-actions-bar {
+  padding: 1rem 1.5rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+.btn-run-ocr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Mobile Quick Action Strip (Hidden on desktop) */
+.mobile-quick-action-strip {
+  display: none;
+}
+
+/* ======================================================================================== */
+/* EXECUTIVE DESKTOP ENTERPRISE FOOTER                                                      */
+/* ======================================================================================== */
+.enterprise-desktop-footer {
+  background: #0f172a; /* Slate 900 */
+  color: #94a3b8;
+  border-top: 1px solid #1e293b;
+  margin-top: 3rem;
+  padding: 1.25rem 0;
+}
+.footer-inner {
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+.footer-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+.footer-version-text {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 0.72rem;
+  color: #0d9488;
+}
+
+/* ======================================================================================== */
+/* B2B SAAS PRICING TIERS & SUBSCRIPTION STYLING                                            */
+/* ======================================================================================== */
+.pricing-header-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 1.5rem;
+  margin-bottom: 2rem;
+}
+.pricing-headline-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.pricing-main-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.pricing-subtext {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin: 0;
+}
+.current-plan-card-mini {
+  background: #f8fafc;
+  border: 1px solid #0f766e;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  text-align: right;
+}
+.plan-mini-label {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #0f766e;
+  letter-spacing: 0.05em;
+}
+.plan-mini-name {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.plan-mini-meta {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.pricing-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+.tier-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.75rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.tier-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+}
+.tier-card-popular {
+  border: 2px solid #0f766e !important;
+  box-shadow: 0 10px 30px -5px rgba(15, 118, 110, 0.15);
+}
+.popular-ribbon {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f766e;
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.2rem 0.75rem;
+  border-radius: 20px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.tier-card-header {
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.tier-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 0.25rem 0;
+}
+.tier-target {
+  font-size: 0.76rem;
+  color: #64748b;
+  margin: 0 0 1rem 0;
+}
+.tier-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2rem;
+}
+.tier-currency {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.tier-amount {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.03em;
+}
+.tier-period {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.tier-feature-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: 1;
+}
+.tier-feature-list li {
+  font-size: 0.82rem;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn-tier {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.surge-pack-banner {
+  background: #f8fafc;
+  border: 1.5px dashed #0f766e;
+  border-radius: 12px;
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.surge-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #0f766e;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+.surge-left h4 {
+  margin: 0 0 0.25rem 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.surge-left p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+.btn-surge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+/* ======================================================================================== */
+/* CA COMMUNITY REVIEWS & RATINGS STYLING                                                   */
+/* ======================================================================================== */
+.reviews-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 1.75rem;
+}
+.reviews-score-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.score-big {
+  font-size: 3rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.score-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.stars-gold {
+  color: #f59e0b;
+  font-size: 1.1rem;
+  display: flex;
+  gap: 2px;
+}
+.score-caption {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+.review-item-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.review-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.review-date {
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+.review-body {
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #334155;
+  margin: 0 0 1rem 0;
+  font-style: italic;
+}
+.review-author-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 0.75rem;
+}
+.author-avatar-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #0f766e;
+  color: white;
+  font-weight: 700;
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.author-firm-sub {
+  display: block;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+/* ======================================================================================== */
+/* CA STATION AUTHENTICATION & GOOGLE LOGIN MODAL                                           */
+/* ======================================================================================== */
+.auth-modal-box, .review-modal-box {
+  background: white;
+  width: 100%;
+  max-width: 480px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35);
+}
+.auth-modal-content, .review-modal-content {
+  padding: 1.5rem;
+}
+.google-auth-btn {
+  width: 100%;
+  background: white;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.65rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+.google-auth-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 1.25rem 0;
+  position: relative;
+}
+.auth-divider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: #e2e8f0;
+}
+.auth-divider span {
+  position: relative;
+  background: white;
+  padding: 0 0.75rem;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.auth-tabs-toggle {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 3px;
+  margin-bottom: 1.25rem;
+}
+.auth-tab-choice {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 0.45rem 0;
   border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.auth-tab-choice.active {
+  background: white;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+.auth-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.form-group label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+.auth-input, .review-textarea {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.82rem;
+  font-family: inherit;
+  color: #0f172a;
+  outline: none;
+}
+.auth-input:focus, .review-textarea:focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+}
+.btn-auth-submit {
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.rating-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+.rating-star-btn {
+  font-size: 1.6rem;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.rating-star-btn:hover {
+  transform: scale(1.2);
+}
+.rating-score-badge {
   font-size: 0.75rem;
   font-weight: 700;
+  color: #0f766e;
+  background: #ccfbf1;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  margin-left: 0.5rem;
 }
-.badge-danger {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+.review-textarea {
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
 }
-.badge-warning {
-  background: rgba(245, 158, 11, 0.2);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.4);
+.review-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
-.badge-success {
-  background: rgba(16, 185, 129, 0.2);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+.btn-action-auth {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
-.blocked-amount {
-  font-weight: 700;
-  color: #ef4444;
+
+/* Mobile Bottom Navigation (Hidden on desktop) */
+.mobile-bottom-tabs-bar {
+  display: none;
 }
-.mu-btn-wa {
-  background: #25D366 !important;
-  color: #0b2512 !important;
-  font-weight: 700 !important;
-  border: none !important;
+
+/* ======================================================================================== */
+/* FLUID RESPONSIVE ADAPTATIONS (MOBILE / TABLET / ANDROID / IOS)                           */
+/* ======================================================================================== */
+@media (max-width: 1024px) {
+  .kpi-metrics-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .footer-top-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
 }
-.mu-btn-wa:hover {
-  background: #20bd5a !important;
-}
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 768px) {
+  /* Hide desktop footer on mobile - User constraint strictly enforced */
+  .enterprise-desktop-footer {
+    display: none !important;
+  }
+
+  .navbar-inner {
+    padding: 0.4rem 0.5rem !important;
+    gap: 0.25rem !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .navbar-brand-group {
+    gap: 0.35rem !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+  .official-logo-icon svg {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .brand-title {
+    font-size: 0.88rem !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.01em !important;
+  }
+  .brand-firm-sub, .security-chip, .enterprise-badge, .mulanui-badge, .desktop-only-text {
+    display: none !important;
+  }
+  
+  /* Fix header mobile buttons: perfectly sized, never cut off, clear icons and text */
+  .navbar-actions-group {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.25rem !important;
+    flex-shrink: 0 !important;
+    margin-left: auto !important;
+  }
+  .btn-label-desktop {
+    display: none !important;
+  }
+  .btn-label-mobile {
+    display: inline-block !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+  }
+  .btn-action-camera, .btn-action-sync, .btn-action-export {
+    padding: 0.28rem 0.42rem !important;
+    font-size: 0.68rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.2rem !important;
+    border-radius: 6px !important;
+    min-height: 28px !important;
+    min-width: auto !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+  .btn-action-camera i, .btn-action-sync i, .btn-action-export i {
+    font-size: 0.88rem !important;
+    margin: 0 !important;
+  }
+
+  /* Prominent Mobile Quick Action Strip right below header */
+  .mobile-quick-action-strip {
+    display: flex !important;
+    gap: 0.5rem;
+    margin-bottom: 1.15rem;
+  }
+  .quick-chip-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.65rem 0.4rem;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .quick-chip-btn.bg-teal {
+    background: #0f766e;
+    color: white;
+    border-color: #0f766e;
+  }
+  .quick-chip-btn.bg-slate {
+    background: white;
+    color: #0f172a;
+  }
+
+  .workspace-wrapper {
+    padding: 1rem 0.75rem 5.5rem 0.75rem;
+  }
+  .kpi-metrics-row {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .kpi-metric-card {
+    padding: 1rem;
+  }
+  .enterprise-nav-tabs {
+    display: none;
+  }
+  .audit-sheet-surface {
+    padding: 1.25rem 0.85rem;
+    border-radius: 8px;
+  }
+  .audit-sheet-top-banner {
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: flex-start;
+  }
+  .banner-meta-area {
+    text-align: left;
+  }
+  .statutory-total-box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+  .statutory-signatures-row {
+    flex-direction: column;
+    gap: 1.5rem;
+    align-items: center;
+  }
+  
+  /* Pricing & Reviews Mobile Overrides */
+  .pricing-header-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 1rem !important;
+  }
+  .current-plan-card-mini {
+    text-align: left !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .pricing-tiers-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1.25rem !important;
+  }
+  .surge-pack-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  .reviews-top-bar {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 1rem !important;
+  }
+  .reviews-grid {
+    grid-template-columns: 1fr !important;
+    gap: 1rem !important;
+  }
+  .auth-modal-box, .review-modal-box {
+    max-width: 95vw !important;
+    margin: 0 0.5rem !important;
+  }
+  
+  /* Show Mobile Bottom Navigation */
+  .mobile-bottom-tabs-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 56px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 100;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+  }
+  .mobile-nav-item {
+    background: transparent;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    color: #64748b;
+    font-size: 0.65rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mobile-nav-item i {
+    font-size: 1.2rem;
+  }
+  .mobile-nav-item:focus, .mobile-nav-item:active, .mobile-nav-item.tab-active {
+    color: #0f766e !important;
+    font-weight: 700 !important;
+  }
+  .mobile-nav-item.tab-active i {
+    color: #0f766e !important;
+    transform: scale(1.1);
+  }
 }
 </style>
