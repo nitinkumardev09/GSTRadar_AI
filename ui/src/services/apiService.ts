@@ -325,6 +325,16 @@ export class ApiService {
   }
 
   /**
+   * Upload client purchase register (Tally, Busy, SAP, Excel/CSV) into PostgreSQL database
+   */
+  static async uploadPurchaseRegister(file: File, clientId?: string): Promise<any> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const query = clientId ? `?clientId=${clientId}` : '';
+    return await apiClient.postFormData(`/recon/upload-purchase-register${query}`, formData);
+  }
+
+  /**
    * Upload and reconcile GSTR-2B statement against PostgreSQL purchase register
    */
   static async upload2bStatement(file: File, clientId?: string): Promise<any> {

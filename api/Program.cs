@@ -44,6 +44,7 @@ builder.Services.AddControllers()
 builder.Services.AddScoped<IReconEngine, ReconEngine>();
 builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
 builder.Services.AddScoped<IGstr2bParserService, Gstr2bParserService>();
+builder.Services.AddScoped<IPurchaseRegisterParserService, PurchaseRegisterParserService>();
 builder.Services.AddScoped<IRazorpayPaymentService, RazorpayPaymentService>();
 
 // Enable CORS for universal MulanJS frontend (Web PWA, local dev, Capacitor origins)

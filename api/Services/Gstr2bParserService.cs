@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -189,11 +190,11 @@ public class Gstr2bParserService : IGstr2bParserService
             if (col.Contains("gstin") || col.Contains("ctin")) gstinIdx = i;
             else if (col.Contains("trade") || col.Contains("legal") || col.Contains("supplier") || col.Contains("vendor")) nameIdx = i;
             else if (col.Contains("invoicenumber") || col.Contains("invoiceno") || col.Contains("inum")) inumIdx = i;
-            else if (col.Contains("invoicedate") || col.Contains("date") || col.Contains("dt")) dateIdx = i;
+            else if (col.Contains("invoicedate") || col.Contains("invdate") || col.Contains("date") || col == "dt") dateIdx = i;
             else if (col.Contains("taxablevalue") || col.Contains("taxable") || col.Contains("txval")) taxableIdx = i;
             else if (col.Contains("totaltax") || col.Contains("taxamount")) taxIdx = i;
             else if (col.Contains("centraltax") || col.Contains("cgst") || col.Contains("camt")) cgstIdx = i;
-            else if (col.Contains("state") || col.Contains("sgst") || col.Contains("samt")) sgstIdx = i;
+            else if (col.Contains("statetax") || col.Contains("sgst") || col.Contains("samt") || col.Contains("state")) sgstIdx = i;
             else if (col.Contains("integrated") || col.Contains("igst") || col.Contains("iamt")) igstIdx = i;
         }
 
@@ -242,12 +243,35 @@ public class Gstr2bParserService : IGstr2bParserService
     private List<string> ParseCsvLine(string line)
     {
         var result = new List<string>();
-        var pattern = @"(?<=^|,)(?:""(?<val>(?:[^""]|"""")*)""|(?<val>[^,]*))";
-        foreach (Match match in Regex.Matches(line, pattern))
+        bool inQuotes = false;
+        var current = new StringBuilder();
+
+        for (int i = 0; i < line.Length; i++)
         {
-            string val = match.Groups["val"].Value.Replace("\"\"", "\"").Trim();
-            result.Add(val);
+            char c = line[i];
+            if (c == '"')
+            {
+                if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    current.Append('"');
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+            }
+            else if (c == ',' && !inQuotes)
+            {
+                result.Add(current.ToString().Trim());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
         }
+        result.Add(current.ToString().Trim());
         return result;
     }
 

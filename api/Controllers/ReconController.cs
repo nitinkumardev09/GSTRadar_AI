@@ -15,18 +15,138 @@ public class ReconController : ControllerBase
     private readonly GSTRadarDbContext _db;
     private readonly IReconEngine _reconEngine;
     private readonly IGstr2bParserService _parser;
+    private readonly IPurchaseRegisterParserService _purchaseParser;
     private readonly IWhatsAppService _whatsAppService;
 
     public ReconController(
         GSTRadarDbContext db,
         IReconEngine reconEngine,
         IGstr2bParserService parser,
+        IPurchaseRegisterParserService purchaseParser,
         IWhatsAppService whatsAppService)
     {
         _db = db;
         _reconEngine = reconEngine;
         _parser = parser;
+        _purchaseParser = purchaseParser;
         _whatsAppService = whatsAppService;
+    }
+
+    /// <summary>
+    /// Ingests client purchase register (Tally, Busy, SAP, Excel/CSV) into internal books.
+    /// </summary>
+    [HttpPost("upload-purchase-register")]
+    public async Task<IActionResult> UploadPurchaseRegister([FromQuery] Guid? clientId, IFormFile? file)
+    {
+        var targetClientId = clientId ?? await _db.Clients.Select(c => c.Id).FirstOrDefaultAsync();
+        if (targetClientId == Guid.Empty)
+        {
+            return BadRequest(new { message = "No valid client found for purchase register ingestion." });
+        }
+
+        string fileContent = string.Empty;
+        string fileName = file?.FileName ?? "purchase_register.csv";
+
+        if (file != null && file.Length > 0)
+        {
+            using var reader = new StreamReader(file.OpenReadStream());
+            fileContent = await reader.ReadToEndAsync();
+        }
+        else
+        {
+            using var reader = new StreamReader(Request.Body);
+            fileContent = await reader.ReadToEndAsync();
+        }
+
+        if (string.IsNullOrWhiteSpace(fileContent))
+        {
+            return BadRequest(new { message = "Empty purchase register file or payload provided." });
+        }
+
+        var parsedRecords = _purchaseParser.Parse(fileContent, fileName);
+        if (!parsedRecords.Any())
+        {
+            return BadRequest(new { message = "Could not parse any valid purchase records from the file." });
+        }
+
+        int addedCount = 0;
+        int updatedCount = 0;
+        decimal totalTaxable = 0m;
+        decimal totalTax = 0m;
+
+        var existingInvoices = await _db.Invoices
+            .Where(i => i.ClientId == targetClientId)
+            .ToListAsync();
+
+        foreach (var rec in parsedRecords)
+        {
+            totalTaxable += rec.TaxableValue;
+            totalTax += rec.TotalTax;
+
+            string normInum = Normalize(rec.InvoiceNumber);
+            string normGstin = Normalize(rec.VendorGstin);
+
+            var existing = existingInvoices.FirstOrDefault(i =>
+                Normalize(i.InvoiceNumber) == normInum &&
+                (string.IsNullOrEmpty(normGstin) || Normalize(i.VendorGstin) == normGstin));
+
+            if (existing != null)
+            {
+                existing.VendorName = !string.IsNullOrEmpty(rec.VendorName) ? rec.VendorName : existing.VendorName;
+                if (!string.IsNullOrEmpty(rec.VendorPhone)) existing.VendorPhone = rec.VendorPhone;
+                existing.TaxableValue = rec.TaxableValue;
+                existing.CgstAmount = rec.CgstAmount;
+                existing.SgstAmount = rec.SgstAmount;
+                existing.IgstAmount = rec.IgstAmount;
+                existing.TotalAmount = rec.TotalAmount;
+                existing.InvoiceDate = rec.InvoiceDate;
+                updatedCount++;
+            }
+            else
+            {
+                var newInv = new Invoice
+                {
+                    ClientId = targetClientId,
+                    VendorGstin = rec.VendorGstin,
+                    VendorName = !string.IsNullOrEmpty(rec.VendorName) ? rec.VendorName : "Unknown Vendor",
+                    VendorPhone = !string.IsNullOrEmpty(rec.VendorPhone) ? rec.VendorPhone : "+919800000000",
+                    InvoiceNumber = rec.InvoiceNumber,
+                    InvoiceDate = rec.InvoiceDate,
+                    TaxableValue = rec.TaxableValue,
+                    CgstAmount = rec.CgstAmount,
+                    SgstAmount = rec.SgstAmount,
+                    IgstAmount = rec.IgstAmount,
+                    TotalAmount = rec.TotalAmount,
+                    ReconStatus = ReconStatus.NOT_IN_2B,
+                    BlockedItc = rec.TotalTax
+                };
+                _db.Invoices.Add(newInv);
+                existingInvoices.Add(newInv);
+                addedCount++;
+            }
+        }
+
+        // Record Audit Log
+        _db.AuditLogs.Add(new AuditLog
+        {
+            ClientId = targetClientId,
+            Action = "PURCHASE_REGISTER_INGESTED",
+            Details = $"Ingested {fileName}: {parsedRecords.Count} purchase records processed ({addedCount} new, {updatedCount} updated). Total Tax Claimed: ₹{totalTax:N2}.",
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            fileName,
+            totalRecords = parsedRecords.Count,
+            addedCount,
+            updatedCount,
+            totalTaxable,
+            totalTaxClaimed = totalTax,
+            message = $"Successfully ingested {parsedRecords.Count} purchase records into client books ({addedCount} created, {updatedCount} updated)."
+        });
     }
 
     [HttpPost("batch-reconcile")]
