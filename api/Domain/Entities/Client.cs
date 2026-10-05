@@ -3,6 +3,7 @@ namespace GSTRadar.Api.Domain.Entities;
 public class Client
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? FirmId { get; set; }
     public string TradeName { get; set; } = string.Empty;
     public string LegalName { get; set; } = string.Empty;
     public string Gstin { get; set; } = string.Empty;

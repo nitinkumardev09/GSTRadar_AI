@@ -1,7 +1,13 @@
 /**
- * GSTRadar AI - API & Reconciliation Service
- * Connects MulanJS Universal Client to ASP.NET Core 9 Web API and Local OCR Microservice.
+ * GSTRadar AI - High-Level Statutory & Reconciliation Service
+ * Powered by modular ApiClient and ApiError.
  */
+
+import { apiClient, ApiClient } from './apiClient';
+import { ApiError } from './apiError';
+import { currentConfig } from '../config/env';
+
+export { apiClient, ApiClient, ApiError };
 
 export interface InvoiceItem {
   id: string;
@@ -25,10 +31,133 @@ export interface ReconResponse {
   whatsappUrl: string;
 }
 
-const API_BASE_URL = (window as any).GSTRADAR_API_URL || 'http://localhost:5000/api';
-const OCR_WORKER_URL = (window as any).GSTRADAR_OCR_URL || 'http://localhost:8000/process-ocr';
+const OCR_WORKER_URL = currentConfig.ocrUrl;
 
 export class ApiService {
+  static getApiBaseUrl(): string {
+    return currentConfig.apiUrl;
+  }
+
+  static getPdfReportUrl(clientId: string): string {
+    return `${currentConfig.apiUrl}/reports/${clientId}/export-pdf`;
+  }
+
+  static getHtmlAuditSheetUrl(clientId: string): string {
+    return `${currentConfig.apiUrl}/reports/${clientId}/audit-sheet`;
+  }
+
+  static getCsvExportUrl(clientId: string): string {
+    return `${currentConfig.apiUrl}/reports/${clientId}/export-csv`;
+  }
+
+  /**
+   * Health & database connectivity check
+   */
+  static async checkHealth(): Promise<any> {
+    try {
+      const baseUrl = currentConfig.apiUrl.replace(/\/api\/?$/, '');
+      return await apiClient.request(`${baseUrl}/health`, { skipAuth: true });
+    } catch (err: any) {
+      return { status: 'Offline', database: 'Disconnected', error: err?.message };
+    }
+  }
+
+  /**
+   * CA Login via ApiClient
+   */
+  static async login(email: string, password = ''): Promise<any> {
+    try {
+      const res = await apiClient.post('/auth/login', { email, password }, { skipAuth: true });
+      if (res && res.token) {
+        apiClient.setToken(res.token);
+      }
+      return res;
+    } catch (err: any) {
+      if (err instanceof ApiError) {
+        throw err;
+      }
+      throw new ApiError(err?.message || 'Login failed', 500);
+    }
+  }
+
+  /**
+   * CA Firm & Partner Registration via ApiClient
+   */
+  static async register(payload: {
+    firmName: string;
+    frn: string;
+    partnerName: string;
+    email: string;
+    password?: string;
+    city?: string;
+    contactPhone?: string;
+  }): Promise<any> {
+    try {
+      const res = await apiClient.post('/auth/register', payload, { skipAuth: true });
+      if (res && res.token) {
+        apiClient.setToken(res.token);
+      }
+      return res;
+    } catch (err: any) {
+      if (err instanceof ApiError) {
+        throw err;
+      }
+      throw new ApiError(err?.message || 'Registration failed', 500);
+    }
+  }
+
+  /**
+   * Fetch CA Clients via ApiClient
+   */
+  static async fetchClients(firmId?: string): Promise<any[]> {
+    try {
+      const res = await apiClient.get<any[]>('/clients', firmId ? { firmId } : undefined);
+      return Array.isArray(res) ? res : [];
+    } catch (err: any) {
+      console.warn('Clients fetch notice:', err?.message);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch Invoices & Discrepancies via ApiClient
+   */
+  static async fetchSampleDiscrepancies(clientId?: string): Promise<any[]> {
+    try {
+      const res = await apiClient.get<any[]>('/invoices/sample-discrepancies', clientId ? { clientId } : undefined);
+      return Array.isArray(res) ? res : [];
+    } catch (err: any) {
+      console.warn('Sample discrepancies notice:', err?.message);
+      return [];
+    }
+  }
+
+  /**
+   * Fetch Current Subscription & Quota via ApiClient
+   */
+  static async fetchSubscription(firmId?: string): Promise<any> {
+    try {
+      return await apiClient.get('/subscriptions/current', firmId ? { firmId } : undefined);
+    } catch (err: any) {
+      console.warn('Subscription fetch notice:', err?.message);
+      return null;
+    }
+  }
+
+  /**
+   * Buy Filing-Peak Surge Pack (+100 scans for ₹499)
+   */
+  static async buySurgePack(firmId?: string): Promise<any> {
+    return await apiClient.post('/subscriptions/buy-surge-pack', { firmId });
+  }
+
+  /**
+   * Select or Change Subscription Plan
+   */
+  static async selectPlan(planTier: string, firmId?: string): Promise<any> {
+    return await apiClient.post('/subscriptions/select-plan', { planTier, firmId });
+  }
+
   /**
    * Process invoice image via local zero-egress PaddleOCR worker
    */
@@ -36,16 +165,7 @@ export class ApiService {
     const formData = new FormData();
     formData.append('receipt', file);
 
-    const response = await fetch(OCR_WORKER_URL, {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      throw new Error(`OCR Processing failed with status: ${response.status}`);
-    }
-
-    return await response.json();
+    return await apiClient.postFormData(OCR_WORKER_URL, formData, { skipAuth: true });
   }
 
   /**
@@ -59,37 +179,39 @@ export class ApiService {
     totalTax: number;
     portalTaxable?: number;
     portalTax?: number;
+    vendorGstin?: string;
+    clientId?: string;
   }): Promise<ReconResponse> {
-    const response = await fetch(`${API_BASE_URL}/invoices/reconcile-scan`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      // Deterministic client fallback if API is offline
-      const portalTax = payload.portalTax ?? null;
-      if (portalTax === null) {
-        const msg = encodeURIComponent(
-          `Namaste ${payload.vendorName},\n\nYeh notice Sharma & Associates (CA) ki taraf se hai. Aapka Invoice #${payload.invoiceNumber} portal GSTR-2B par missing hai jisse ₹${payload.totalTax.toLocaleString('en-IN')} ka ITC block ho gaya hai. Kripya turant file karein.`
-        );
-        return {
-          status: 'NOT_IN_2B',
-          blockedItc: payload.totalTax,
-          notes: 'Invoice missing in GSTR-2B. Vendor failed to file GSTR-1. Complete ITC blocked.',
-          whatsappUrl: `https://wa.me/${payload.vendorPhone}?text=${msg}`
-        };
+    try {
+      const response = await apiClient.post<ReconResponse>('/invoices/reconcile-scan', payload);
+      if (response && response.status) {
+        return response;
       }
+    } catch (err: any) {
+      console.warn('ReconcileScan backend notice, running deterministic fallback:', err?.message);
     }
 
-    return await response.json();
+    // Deterministic client fallback if offline
+    const portalTax = payload.portalTax ?? null;
+    const isMissing = portalTax === null || portalTax === 0;
+    const blocked = isMissing ? payload.totalTax : Math.abs(payload.totalTax - portalTax);
+    const status = isMissing ? 'NOT_IN_2B' : (blocked <= 1.0 ? 'MATCHED' : 'RATE_MISMATCH');
+    
+    return {
+      status,
+      blockedItc: blocked,
+      notes: isMissing 
+        ? 'Invoice missing in GSTR-2B. Complete ITC blocked under Section 16(2)(aa).' 
+        : (status === 'MATCHED' ? 'Reconciled within tolerance.' : `Variance of ₹${blocked.toFixed(2)} blocked.`),
+      whatsappUrl: ApiService.createWhatsAppNoticeUrl(payload.vendorPhone, payload.vendorName, payload.invoiceNumber, blocked)
+    };
   }
 
   /**
    * Generate 1-tap WhatsApp deficiency recovery URL
    */
   static createWhatsAppNoticeUrl(phone: string, vendorName: string, invoiceNo: string, blockedItc: number, firmName = 'Sharma & Associates (CA)'): string {
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
     const formattedPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
     const text = `Namaste ${vendorName},\n\nYeh statutory compliance notice ${firmName} ki taraf se hai under Section 16(2)(aa) CGST Act.\n\nAapka Invoice #${invoiceNo} monthly GSTR-2B statement me show nahi ho raha hai, jiski wajah se humara ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki penalty aur payment hold se bacha ja sake.\n\nDhanyawad.`;
     return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`;

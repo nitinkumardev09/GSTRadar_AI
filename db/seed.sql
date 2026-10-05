@@ -1,19 +1,58 @@
 -- ====================================================================
 -- GSTRadar AI: Seed Data Script
--- Populates demo CA client, test invoices, and discrepancy scenarios
+-- Populates demo CA firm, partner user, subscription, client, and invoices
 -- ====================================================================
 
--- 1. Insert Demo CA Client
-INSERT INTO clients (id, trade_name, legal_name, gstin, contact_phone)
+-- 1. Insert Demo CA Firm
+INSERT INTO firms (id, firm_name, frn, city, contact_phone)
+VALUES (
+    'f1111111-1111-1111-1111-111111111111',
+    'Sharma & Associates',
+    '014529N',
+    'New Delhi',
+    '+919876543200'
+) ON CONFLICT (frn) DO NOTHING;
+
+-- 2. Insert Demo CA Partner User (Password: "AuditSecure2026!")
+INSERT INTO users (id, firm_id, full_name, email, password_hash, role, avatar)
+VALUES (
+    'b1111111-1111-1111-1111-111111111111',
+    'f1111111-1111-1111-1111-111111111111',
+    'CA Nitin Sharma',
+    'sharma.ca@firm.in',
+    'AQAAAAIAAYagAAAAEOc7GqXfG9...$2a$12$securehashsampledemo',
+    'PARTNER',
+    'NS'
+) ON CONFLICT (email) DO NOTHING;
+
+-- 3. Insert Demo B2B Subscription (Firm Pro Plan)
+INSERT INTO subscriptions (
+    id, firm_id, plan_tier, billing_cycle, price, scans_quota, scans_used, status, renewal_date
+)
+VALUES (
+    'd1111111-1111-1111-1111-111111111111',
+    'f1111111-1111-1111-1111-111111111111',
+    'FIRM_PRO',
+    'MONTHLY',
+    2999.00,
+    2500,
+    142,
+    'ACTIVE',
+    CURRENT_TIMESTAMP + INTERVAL '30 days'
+) ON CONFLICT (id) DO NOTHING;
+
+-- 4. Insert Demo CA Client (Linked to Firm)
+INSERT INTO clients (id, firm_id, trade_name, legal_name, gstin, contact_phone)
 VALUES (
     'c1111111-1111-1111-1111-111111111111',
+    'f1111111-1111-1111-1111-111111111111',
     'Rajesh Trading Co.',
     'Rajesh Trading Private Limited',
     '07AAAAA0000A1Z5',
     '+919876543210'
 ) ON CONFLICT (gstin) DO NOTHING;
 
--- 2. Insert Sample Invoices
+-- 5. Insert Sample Invoices
 INSERT INTO invoices (
     id, client_id, vendor_gstin, vendor_name, vendor_phone, 
     invoice_number, invoice_date, taxable_value, cgst_amount, sgst_amount, 
@@ -69,7 +108,7 @@ VALUES
     0.00
 ) ON CONFLICT DO NOTHING;
 
--- 3. Insert Discrepancy Records
+-- 6. Insert Discrepancy Records
 INSERT INTO discrepancies (
     invoice_id, client_id, mismatch_type, blocked_itc, notes, notice_status
 )
@@ -88,13 +127,13 @@ VALUES
     'RATE_MISMATCH',
     5400.00,
     'Rate mismatch: Books charged 18% vs Portal 12%. Variance ₹5,400 blocked.',
-    'SENT'
-);
+    'PENDING'
+) ON CONFLICT DO NOTHING;
 
--- 4. Initial Audit Log
+-- 7. Insert Audit Trail Entry
 INSERT INTO audit_logs (client_id, action, details)
 VALUES (
     'c1111111-1111-1111-1111-111111111111',
-    'PORTFOLIO_INIT',
-    'Client profile and initial GSTR-2B reconciliation batch seeded.'
+    'RECON_INITIALIZED',
+    'Initial batch run completed for September 2026. 3 invoices processed, 2 discrepancies flagged under Section 16(2)(aa).'
 );
