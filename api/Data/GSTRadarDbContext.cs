@@ -17,6 +17,7 @@ public class GSTRadarDbContext : DbContext
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Discrepancy> Discrepancies => Set<Discrepancy>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Review> Reviews => Set<Review>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,6 +132,20 @@ public class GSTRadarDbContext : DbContext
             entity.Property(e => e.ClientId).HasColumnName("client_id");
             entity.Property(e => e.Action).HasColumnName("action");
             entity.Property(e => e.Details).HasColumnName("details");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+        });
+
+        // Map Review
+        modelBuilder.Entity<Review>(entity =>
+        {
+            entity.ToTable("reviews");
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Author).HasColumnName("author");
+            entity.Property(e => e.Firm).HasColumnName("firm");
+            entity.Property(e => e.City).HasColumnName("city");
+            entity.Property(e => e.Rating).HasColumnName("rating");
+            entity.Property(e => e.Comment).HasColumnName("comment");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
         });
     }

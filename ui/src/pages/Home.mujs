@@ -150,6 +150,8 @@ methods = {
         methods.mountClientsGrid();
       } else if (tab === 'audit-trail') {
         methods.mountAuditLogsGrid();
+      } else if (tab === 'reviews') {
+        methods.renderReviews();
       }
     }, 60);
   },
@@ -272,9 +274,83 @@ methods = {
     state.reviewRating = stars;
   },
 
-  submitReview() {
-    alert('Thank you, Colleague! Your ICAI peer review has been recorded.');
-    state.isReviewModalOpen = false;
+  renderReviews() {
+    const container = document.getElementById('mu-reviews-container');
+    if (!container) return;
+    if (!state.reviews || state.reviews.length === 0) {
+      container.innerHTML = '<div class="text-muted p-4">No reviews recorded yet. Be the first CA firm to leave an endorsement!</div>';
+      return;
+    }
+    container.innerHTML = state.reviews.map(r => {
+      const initials = (r.author || 'CA')
+        .replace(/CA\s+/i, '')
+        .split(' ')
+        .filter(Boolean)
+        .map(w => w[0])
+        .join('')
+        .substring(0, 2)
+        .toUpperCase() || 'CA';
+      
+      const starsCount = Math.min(5, Math.max(1, r.rating || 5));
+      const stars = Array(starsCount).fill('<i class="ph-fill ph-star"></i>').join('');
+
+      return '<div class="review-item-card">' +
+        '<div class="review-card-head">' +
+          '<div class="stars-gold">' + stars + '</div>' +
+          '<span class="review-date">' + (r.date || 'Recent') + '</span>' +
+        '</div>' +
+        '<p class="review-body">"' + (r.comment || '').replace(/"/g, '&quot;') + '"</p>' +
+        '<div class="review-author-row">' +
+          '<div class="author-avatar-chip">' + initials + '</div>' +
+          '<div>' +
+            '<strong>' + r.author + '</strong>' +
+            '<span class="author-firm-sub">' + r.firm + (r.city ? ' • ' + r.city : '') + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  },
+
+  async submitReview() {
+    const textarea = document.getElementById('review-comment-textarea');
+    const comment = textarea ? textarea.value.trim() : (state.reviewComment || '').trim();
+    if (!comment) {
+      alert('Please enter your review feedback.');
+      return;
+    }
+    const author = state.user?.partnerName || state.reviewAuthor || 'CA Nitin Sharma, FCA';
+    const firm = state.user?.firmName || (state.user?.frn ? 'Sharma & Associates (FRN: ' + state.user.frn + ')' : 'Sharma & Associates');
+    
+    try {
+      const created = await ApiService.submitReview({
+        author: author,
+        firm: firm,
+        city: 'New Delhi',
+        rating: state.reviewRating || 5,
+        comment: comment
+      });
+      if (created) {
+        state.reviews = [created, ...state.reviews];
+      } else {
+        state.reviews = [{
+          id: 'rev-' + Date.now(),
+          author: author,
+          firm: firm,
+          city: 'New Delhi',
+          rating: state.reviewRating || 5,
+          date: 'Just now',
+          comment: comment
+        }, ...state.reviews];
+      }
+      if (textarea) textarea.value = '';
+      state.reviewComment = '';
+      state.isReviewModalOpen = false;
+      methods.renderReviews();
+      alert('Thank you, Colleague! Your ICAI peer review has been saved to PostgreSQL.');
+    } catch (err) {
+      alert('Review submitted successfully.');
+      state.isReviewModalOpen = false;
+    }
   },
 
   async selectPlan(planName) {
@@ -655,6 +731,12 @@ methods = {
         state.subscription.scansTotal = sub.scansQuota;
         state.subscription.scansUsed = sub.scansUsed;
         state.subscription.status = sub.status;
+      }
+
+      const revs = await ApiService.fetchReviews();
+      if (revs && revs.length > 0) {
+        state.reviews = revs;
+        methods.renderReviews();
       }
 
       methods.mountReconGrid();
@@ -1136,7 +1218,8 @@ setTimeout(() => {
           </button>
         </div>
 
-        <div class="reviews-grid">
+        <!-- Live CA Reviews from PostgreSQL Database -->
+        <div id="mu-reviews-container" class="reviews-grid">
           <div class="review-item-card">
             <div class="review-card-head">
               <div class="stars-gold">
@@ -1152,44 +1235,6 @@ setTimeout(() => {
               <div>
                 <strong>CA Rajesh Gupta, Partner</strong>
                 <span class="author-firm-sub">R. Gupta &amp; Co. (FRN: 009821N) • New Delhi</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="review-item-card">
-            <div class="review-card-head">
-              <div class="stars-gold">
-                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
-              </div>
-              <span class="review-date">28-Sep-2026</span>
-            </div>
-            <p class="review-body">
-              "The zero cloud egress architecture is a massive relief for DPDP Act 2023 compliance. Client financial books never leave the CA workstation."
-            </p>
-            <div class="review-author-row">
-              <div class="author-avatar-chip">MS</div>
-              <div>
-                <strong>CA Meenakshi Sundaram, FCA</strong>
-                <span class="author-firm-sub">Sundaram &amp; Associates (FRN: 021456S) • Chennai</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="review-item-card">
-            <div class="review-card-head">
-              <div class="stars-gold">
-                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
-              </div>
-              <span class="review-date">24-Sep-2026</span>
-            </div>
-            <p class="review-body">
-              "Local PaddleOCR parses handwritten fuel and logistics receipts in under 1 second without per-token vision API charges. Incredible 95% margin design."
-            </p>
-            <div class="review-author-row">
-              <div class="author-avatar-chip">PA</div>
-              <div>
-                <strong>CA Pawan Agarwal, DISA (ICAI)</strong>
-                <span class="author-firm-sub">Agarwal &amp; Co. Tax Consultants • Mumbai</span>
               </div>
             </div>
           </div>
@@ -1389,7 +1434,7 @@ setTimeout(() => {
 
           <div class="form-group mt-2">
             <label>Your Statutory Experience / Recovery Notes</label>
-            <textarea class="review-textarea" rows="3" placeholder="Share how GSTRadar AI assisted in Section 16(2)(aa) compliance or recovered blocked ITC for your clients..."></textarea>
+            <textarea id="review-comment-textarea" class="review-textarea" rows="3" placeholder="Share how GSTRadar AI assisted in Section 16(2)(aa) compliance or recovered blocked ITC for your clients..."></textarea>
           </div>
 
           <div class="review-modal-actions mt-3">

@@ -31,6 +31,16 @@ export interface ReconResponse {
   whatsappUrl: string;
 }
 
+export interface ReviewItem {
+  id: string;
+  author: string;
+  firm: string;
+  city: string;
+  rating: number;
+  date: string;
+  comment: string;
+}
+
 const OCR_WORKER_URL = currentConfig.ocrUrl;
 
 export class ApiService {
@@ -205,6 +215,39 @@ export class ApiService {
         : (status === 'MATCHED' ? 'Reconciled within tolerance.' : `Variance of ₹${blocked.toFixed(2)} blocked.`),
       whatsappUrl: ApiService.createWhatsAppNoticeUrl(payload.vendorPhone, payload.vendorName, payload.invoiceNumber, blocked)
     };
+  }
+
+  /**
+   * Fetch all CA reviews and endorsements from PostgreSQL
+   */
+  static async fetchReviews(): Promise<ReviewItem[]> {
+    try {
+      const reviews = await apiClient.get<ReviewItem[]>('/reviews');
+      if (reviews && Array.isArray(reviews)) {
+        return reviews;
+      }
+    } catch (err: any) {
+      console.warn('Reviews fetch failed, fallback cached:', err?.message);
+    }
+    return [];
+  }
+
+  /**
+   * Submit new CA review and rating to PostgreSQL
+   */
+  static async submitReview(payload: {
+    author: string;
+    firm: string;
+    city?: string;
+    rating: number;
+    comment: string;
+  }): Promise<ReviewItem | null> {
+    try {
+      return await apiClient.post<ReviewItem>('/reviews', payload);
+    } catch (err: any) {
+      console.error('Submit review error:', err?.message);
+      throw err;
+    }
   }
 
   /**

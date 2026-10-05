@@ -137,3 +137,31 @@ VALUES (
     'RECON_INITIALIZED',
     'Initial batch run completed for September 2026. 3 invoices processed, 2 discrepancies flagged under Section 16(2)(aa).'
 );
+
+-- 8. Insert CA Reviews & Endorsements
+INSERT INTO reviews (author, firm, city, rating, comment, created_at)
+VALUES
+(
+    'CA Rajesh Gupta, Partner',
+    'R. Gupta & Co. (FRN: 009821N)',
+    'New Delhi',
+    5,
+    'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing.',
+    '2026-10-02 10:00:00+05:30'
+),
+(
+    'CA Meenakshi Sundaram, FCA',
+    'Sundaram & Associates (FRN: 021456S)',
+    'Chennai',
+    5,
+    'The zero cloud egress architecture is a massive relief for DPDP Act 2023 compliance. Client financial books never leave the CA workstation.',
+    '2026-09-28 14:30:00+05:30'
+),
+(
+    'CA Pawan Agarwal, DISA (ICAI)',
+    'Agarwal & Co. Tax Consultants',
+    'Mumbai',
+    5,
+    'Local PaddleOCR parses handwritten fuel and logistics receipts in under 1 second without per-token vision API charges. Incredible 95% margin design.',
+    '2026-09-24 16:15:00+05:30'
+) ON CONFLICT DO NOTHING;

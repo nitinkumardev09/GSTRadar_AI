@@ -142,6 +142,18 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
+-- 8. CA Reviews & Endorsements
+CREATE TABLE IF NOT EXISTS reviews (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    author VARCHAR(255) NOT NULL,
+    firm VARCHAR(255) NOT NULL,
+    city VARCHAR(100),
+    rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    comment TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Production Query Indexes
 CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 CREATE INDEX IF NOT EXISTS idx_firms_frn ON firms (frn);
