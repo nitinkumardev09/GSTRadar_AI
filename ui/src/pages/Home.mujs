@@ -257,14 +257,18 @@ methods = {
   },
 
   async handleManualAuth() {
+    const emailInput = document.getElementById('auth-login-email');
+    const passInput = document.getElementById('auth-login-password');
+    const emailToUse = (emailInput && emailInput.value.trim()) ? emailInput.value.trim() : (state.user.email || 'sharma.ca@firm.in');
+    const passwordToUse = passInput ? passInput.value : '';
+
     try {
-      const emailToUse = state.user.email || 'sharma.ca@firm.in';
-      const res = await ApiService.login(emailToUse);
+      const res = await ApiService.login(emailToUse, passwordToUse);
       state.isLoggedIn = true;
       if (res.user) {
         state.user.partnerName = res.user.fullName;
         state.user.email = res.user.email;
-        state.user.avatar = res.user.avatar;
+        state.user.avatar = res.user.avatar || 'CA';
         state.user.firmId = res.user.firmId;
       }
       if (res.firm) {
@@ -279,11 +283,72 @@ methods = {
         state.subscription.status = res.subscription.status;
       }
       state.isAuthModalOpen = false;
-      alert(`CA Terminal Session Authorized! Connected as ${state.user.partnerName} (${state.user.firmName}). Zero cloud egress active.`);
-    } catch {
+      alert(`🔐 CA Terminal Session Authorized!\n\n• Partner: ${state.user.partnerName}\n• Firm: ${state.user.firmName} (FRN: ${state.user.frn})\n• JWT saved to encrypted storage.\n• Zero Cloud Egress active.`);
+      
+      await methods.syncWithBackend();
+    } catch (err) {
+      alert(`Authentication failed: ${err?.message || 'Invalid credentials'}`);
+    }
+  },
+
+  async handleRegisterAuth() {
+    const firmInput = document.getElementById('auth-reg-firm');
+    const frnInput = document.getElementById('auth-reg-frn');
+    const partnerInput = document.getElementById('auth-reg-partner');
+    const emailInput = document.getElementById('auth-reg-email');
+    const passInput = document.getElementById('auth-reg-password');
+
+    const firmName = firmInput ? firmInput.value.trim() : '';
+    const frn = frnInput ? frnInput.value.trim().toUpperCase() : '';
+    const partnerName = partnerInput ? partnerInput.value.trim() : '';
+    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+    const password = passInput ? passInput.value : 'Pass@2026!';
+
+    if (!firmName || !frn || !email) {
+      alert('Please provide CA Firm Name, ICAI FRN, and Official Email.');
+      return;
+    }
+
+    try {
+      const res = await ApiService.register({
+        firmName,
+        frn,
+        partnerName: partnerName || 'CA Partner',
+        email,
+        password,
+        city: 'New Delhi',
+        contactPhone: '+919876543200'
+      });
+
       state.isLoggedIn = true;
+      if (res.user) {
+        state.user.partnerName = res.user.fullName;
+        state.user.email = res.user.email;
+        state.user.avatar = res.user.avatar || 'CA';
+        state.user.firmId = res.user.firmId;
+      }
+      if (res.firm) {
+        state.user.firmName = res.firm.firmName;
+        state.user.frn = res.firm.frn;
+        state.firm.name = res.firm.firmName;
+      }
+      if (res.subscription) {
+        state.subscription.currentPlan = 'Firm Pro Plan';
+        state.subscription.scansTotal = res.subscription.scansQuota;
+        state.subscription.scansUsed = 0;
+        state.subscription.status = 'ACTIVE';
+      }
       state.isAuthModalOpen = false;
-      alert('CA Terminal session authorized! Zero cloud egress active.');
+      alert(`🎉 CA Firm Registered Successfully!\n\n` +
+            `• Firm: ${state.user.firmName}\n` +
+            `• FRN: ${state.user.frn}\n` +
+            `• Partner: ${state.user.partnerName}\n` +
+            `• 30-Day Firm Pro Trial Activated (2,500 Scans)!\n\n` +
+            `CA workstation station active in PostgreSQL.`);
+
+      await methods.syncWithBackend();
+    } catch (err) {
+      alert(`Registration failed: ${err?.message || 'Server error'}`);
     }
   },
 
@@ -793,6 +858,26 @@ methods = {
       alert('Failed to upload purchase register: ' + (err?.message || 'Server error'));
     } finally {
       if (event?.target) event.target.value = '';
+    }
+  },
+
+  async loadSamplePurchaseRegister() {
+    try {
+      const response = await fetch('/sample_purchase_register.csv');
+      const blob = await response.blob();
+      const file = new File([blob], 'sample_purchase_register.csv', { type: 'text/csv' });
+      const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+      
+      const res = await ApiService.uploadPurchaseRegister(file, clientId);
+      alert(`⚡ 1-Click Purchase Register Ingested!\n\n` +
+            `• Source: Tally Prime Statutory Export\n` +
+            `• Records Ingested: ${res.totalRecords} (${res.addedCount} new, ${res.updatedCount} updated)\n` +
+            `• Total Tax Claimed: ₹${methods.formatINR(res.totalTaxClaimed)}\n\n` +
+            `Books of accounts synced to PostgreSQL. Ready for Section 16(2)(aa) cross-audit.`);
+
+      await methods.switchClient(clientId);
+    } catch (err) {
+      alert('Failed to sync sample purchase register: ' + (err?.message || 'Server error'));
     }
   },
 
@@ -1385,6 +1470,10 @@ setTimeout(() => {
             </button>
             <input type="file" id="mu-purchase-register-input" accept=".csv,.json,.xlsx,.txt" style="display:none" onchange="window.__gstradar_methods.handlePurchaseRegisterFile(event)" />
 
+            <button class="mu-btn mu-btn-sm mu-btn-outline" mu-click="methods.loadSamplePurchaseRegister" title="1-Click Sample Tally Prime Books Import">
+              <i class="ph-bold ph-lightning text-amber"></i> 1-Click Books
+            </button>
+
             <button class="mu-btn mu-btn-sm mu-btn-outline" mu-click="methods.trigger2bUpload" title="Upload Official GSTR-2B Statement (JSON / CSV)">
               <i class="ph-bold ph-cloud-arrow-up text-teal"></i> Upload 2B
             </button>
@@ -1772,15 +1861,15 @@ setTimeout(() => {
           <div class="auth-form-fields" mu-if="state.authMode === 'login'">
             <div class="form-group">
               <label>ICAI Firm Registration Number (FRN)</label>
-              <input type="text" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N" />
+              <input type="text" id="auth-login-frn" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N" />
             </div>
             <div class="form-group">
               <label>Partner Email / Username</label>
-              <input type="email" class="auth-input" value="sharma.ca@firm.in" placeholder="ca.partner@firm.in" />
+              <input type="email" id="auth-login-email" class="auth-input" value="sharma.ca@firm.in" placeholder="ca.partner@firm.in" />
             </div>
             <div class="form-group">
               <label>Master Passcode</label>
-              <input type="password" class="auth-input" value="••••••••••••" placeholder="Password" />
+              <input type="password" id="auth-login-password" class="auth-input" value="DefaultPass2026!" placeholder="Password" />
             </div>
             <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleManualAuth">
               <i class="ph-bold ph-lock-key"></i>
@@ -1791,21 +1880,25 @@ setTimeout(() => {
           <div class="auth-form-fields" mu-if="state.authMode === 'register'">
             <div class="form-group">
               <label>CA Firm Legal Name</label>
-              <input type="text" class="auth-input" value="Sharma &amp; Associates" placeholder="e.g. Sharma &amp; Associates" />
+              <input type="text" id="auth-reg-firm" class="auth-input" value="" placeholder="e.g. Singhal &amp; Associates" />
             </div>
             <div class="form-group">
               <label>ICAI FRN</label>
-              <input type="text" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N" />
+              <input type="text" id="auth-reg-frn" class="auth-input font-mono" value="" placeholder="e.g. 008765N" />
             </div>
             <div class="form-group">
               <label>Managing Partner Name</label>
-              <input type="text" class="auth-input" value="CA Nitin Sharma" placeholder="e.g. CA Nitin Sharma" />
+              <input type="text" id="auth-reg-partner" class="auth-input" value="" placeholder="e.g. CA Sanjay Singhal, FCA" />
             </div>
             <div class="form-group">
               <label>Official Email</label>
-              <input type="email" class="auth-input" value="sharma.ca@firm.in" placeholder="office@firm.in" />
+              <input type="email" id="auth-reg-email" class="auth-input" value="" placeholder="sanjay@singhalassociates.in" />
             </div>
-            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleManualAuth">
+            <div class="form-group">
+              <label>Set Station Passcode</label>
+              <input type="password" id="auth-reg-password" class="auth-input" value="Pass@2026!" placeholder="Passcode" />
+            </div>
+            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleRegisterAuth">
               <i class="ph-bold ph-buildings"></i>
               <span>Register Firm Station (Start Firm Pro)</span>
             </button>
