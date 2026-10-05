@@ -43,6 +43,8 @@ builder.Services.AddControllers()
 
 builder.Services.AddScoped<IReconEngine, ReconEngine>();
 builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
+builder.Services.AddScoped<IGstr2bParserService, Gstr2bParserService>();
+builder.Services.AddScoped<IRazorpayPaymentService, RazorpayPaymentService>();
 
 // Enable CORS for universal MulanJS frontend (Web PWA, local dev, Capacitor origins)
 builder.Services.AddCors(options =>
@@ -56,7 +58,26 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Add Swagger / OpenAPI documentation
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new()
+    {
+        Title = "GSTRadar AI - Statutory GST Reconciliation & Razorpay Gateway API",
+        Version = "v1",
+        Description = "Zero-Cloud Egress GST Section 16(2)(aa) Statutory Reconciliation, GSTR-2B Statement Ingestion, and Razorpay Payment Gateway API for Chartered Accountants."
+    });
+});
+
 var app = builder.Build();
+
+app.UseSwagger();
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "GSTRadar AI API v1");
+    c.RoutePrefix = "swagger";
+});
 
 app.UseCors("AllowMulanClient");
 app.UseAuthorization();

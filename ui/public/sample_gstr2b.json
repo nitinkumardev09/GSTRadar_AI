@@ -1,0 +1,78 @@
+{
+  "gstin": "07AAAAA0000A1Z5",
+  "fp": "092026",
+  "version": "GSTR2B_V1.3",
+  "data": {
+    "b2b": [
+      {
+        "ctin": "08CCCCM9012N1Z4",
+        "trdnm": "Kaveri Polymers Ltd",
+        "inv": [
+          {
+            "inum": "KPL/OCT/014",
+            "dt": "22-09-2026",
+            "val": 377600.00,
+            "itcavl": "Y",
+            "items": [
+              {
+                "num": 1,
+                "txval": 320000.00,
+                "rt": 18.0,
+                "camt": 0.00,
+                "samt": 0.00,
+                "iamt": 57600.00,
+                "csamt": 0.00
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ctin": "06BBBCL5678K1Z2",
+        "trdnm": "Shree Balaji Logistics",
+        "inv": [
+          {
+            "inum": "SBL/9921",
+            "dt": "20-09-2026",
+            "val": 196200.00,
+            "itcavl": "Y",
+            "items": [
+              {
+                "num": 1,
+                "txval": 180000.00,
+                "rt": 9.0,
+                "camt": 8100.00,
+                "samt": 8100.00,
+                "iamt": 0.00,
+                "csamt": 0.00
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ctin": "09DDDDE3456P1Z3",
+        "trdnm": "Surplus Hardware Co.",
+        "inv": [
+          {
+            "inum": "SHC-772",
+            "dt": "25-09-2026",
+            "val": 78600.00,
+            "itcavl": "Y",
+            "items": [
+              {
+                "num": 1,
+                "txval": 66610.17,
+                "rt": 18.0,
+                "camt": 5994.91,
+                "samt": 5994.91,
+                "iamt": 0.00,
+                "csamt": 0.00
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
