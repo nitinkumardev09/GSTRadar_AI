@@ -22,7 +22,7 @@ const runtimeEnv = typeof window !== 'undefined' ? (window as any) : {};
 function resolveDynamicHost(port: number, path: string, fallback: string): string {
   if (typeof window !== 'undefined' && window.location && window.location.hostname) {
     const host = window.location.hostname;
-    if (host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('10.0.2.2')) {
+    if (host !== 'localhost' && host !== '127.0.0.1') {
       return `${window.location.protocol}//${host}:${port}${path}`;
     }
   }

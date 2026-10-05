@@ -13,6 +13,8 @@ module.exports = {
     extensions: ['.ts', '.js', '.mujs']
   },
   devServer: {
+    host: '0.0.0.0',
+    allowedHosts: 'all',
     static: {
       directory: path.join(__dirname, 'public'),
     },
