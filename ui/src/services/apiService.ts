@@ -86,13 +86,13 @@ export class ApiService {
   }
 
   /**
-   * CA Login via ApiClient
+   * CA Login via ApiClient with Remember Me & JWT Session
    */
-  static async login(email: string, password = ''): Promise<any> {
+  static async login(email: string, password = '', remember = true): Promise<any> {
     try {
       const res = await apiClient.post('/auth/login', { email, password }, { skipAuth: true });
       if (res && res.token) {
-        apiClient.setToken(res.token);
+        apiClient.setToken(res.token, remember);
       }
       return res;
     } catch (err: any) {
@@ -100,6 +100,102 @@ export class ApiService {
         throw err;
       }
       throw new ApiError(err?.message || 'Login failed', 500);
+    }
+  }
+
+  /**
+   * Validate existing JWT session and fetch user profile
+   */
+  static async getCurrentUser(): Promise<any> {
+    try {
+      return await apiClient.get('/auth/me');
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Dispatch 6-digit statutory OTP to mobile or email
+   */
+  static async sendOtp(destination: string, purpose = 'LOGIN'): Promise<any> {
+    try {
+      return await apiClient.post('/auth/send-otp', { destination, purpose }, { skipAuth: true });
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(err?.message || 'Failed to dispatch OTP', 500);
+    }
+  }
+
+  /**
+   * Verify statutory 6-digit OTP
+   */
+  static async verifyOtp(destination: string, otp: string, purpose = 'LOGIN', remember = true): Promise<any> {
+    try {
+      const res = await apiClient.post('/auth/verify-otp', { destination, otp, purpose }, { skipAuth: true });
+      if (res && res.token) {
+        apiClient.setToken(res.token, remember);
+      }
+      return res;
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(err?.message || 'OTP verification failed', 400);
+    }
+  }
+
+  /**
+   * Google SSO Authentication
+   */
+  static async googleSso(payload: { email: string; name?: string; avatar?: string }, remember = true): Promise<any> {
+    try {
+      const res = await apiClient.post('/auth/google-sso', payload, { skipAuth: true });
+      if (res && res.token) {
+        apiClient.setToken(res.token, remember);
+      }
+      return res;
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(err?.message || 'Google SSO failed', 500);
+    }
+  }
+
+  /**
+   * Request password reset OTP
+   */
+  static async forgotPassword(emailOrPhone: string): Promise<any> {
+    try {
+      return await apiClient.post('/auth/forgot-password', { emailOrPhone }, { skipAuth: true });
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(err?.message || 'Failed to process forgot password request', 400);
+    }
+  }
+
+  /**
+   * Reset password with verified OTP
+   */
+  static async resetPassword(payload: { emailOrPhone: string; otp: string; newPassword: string }): Promise<any> {
+    try {
+      return await apiClient.post('/auth/reset-password', payload, { skipAuth: true });
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(err?.message || 'Failed to reset password', 400);
+    }
+  }
+
+  /**
+   * Sign out current CA session and clear JWT from localStorage and sessionStorage
+   */
+  static logout(): void {
+    apiClient.setToken(null);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('gstradar_auth_token');
+      localStorage.removeItem('gstradar_user');
+      localStorage.removeItem('gstradar_firm');
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('gstradar_auth_token');
+      sessionStorage.removeItem('gstradar_user');
+      sessionStorage.removeItem('gstradar_firm');
     }
   }
 
@@ -360,6 +456,33 @@ export class ApiService {
     const formattedPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
     const text = `Namaste ${vendorName},\n\nYeh statutory compliance notice ${firmName} ki taraf se hai under Section 16(2)(aa) CGST Act.\n\nAapka Invoice #${invoiceNo} monthly GSTR-2B statement me show nahi ho raha hai, jiski wajah se humara ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki penalty aur payment hold se bacha ja sake.\n\nDhanyawad.`;
     return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`;
+  }
+
+  /**
+   * Generate 1-tap Email deficiency recovery URL (mailto link with pre-populated statutory notice)
+   */
+  static createEmailNoticeUrl(vendorEmail: string, vendorName: string, invoiceNo: string, blockedItc: number, clientName = 'Rajesh Trading Co.', firmName = 'Sharma & Associates (CA)'): string {
+    const targetEmail = vendorEmail || 'vendor.billing@accounts.in';
+    const subject = `URGENT STATUTORY NOTICE: Missing GSTR-2B Entry for Invoice #${invoiceNo} (Blocked ITC: ₹${blockedItc.toLocaleString('en-IN')})`;
+    const body = `Namaste ${vendorName},\n\nYeh statutory compliance notice ${firmName} ki taraf se hai on behalf of ${clientName} under Section 16(2)(aa) CGST Act 2017.\n\nAapka Invoice #${invoiceNo} monthly GSTR-2B statement me reflect nahi ho raha hai, jiski wajah se humara ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki mandatory interest aur payment hold se bacha ja sake.\n\nDhanyawad,\n${firmName}\nStatutory Tax Auditors`;
+    return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  /**
+   * Generate 1-tap Client Audit Report Email URL (mailto link with pre-populated workpaper summary)
+   */
+  static createClientReportEmailUrl(clientEmail: string, clientName: string, period = 'September 2026', blockedItc = 49500, eligibleItc = 73800, firmName = 'Sharma & Associates', frn = '014529N'): string {
+    const targetEmail = clientEmail || 'accounts@rajeshtrading.in';
+    const subject = `Official Section 16(2)(aa) CGST Audit Workpaper & Blocked ITC Notice: ${clientName} (${period})`;
+    const body = `Attn: Accounts & Tax Department — ${clientName}\n\nSubject: Section 16(2)(aa) CGST Statutory Reconciliation Report (${period})\n\nStatutory Audit Summary:\n• Eligible ITC (Matched in 2B): ₹${eligibleItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n• Blocked ITC (Missing in 2B): ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n\n${blockedItc > 0 ? `ACTION REQUIRED: ₹${blockedItc.toLocaleString('en-IN')} is blocked under Section 16(2)(aa). Please initiate recovery notices to defaulting vendors prior to GSTR-3B filing.` : 'All invoices are 100% compliant with GSTR-2B.'}\n\nThe formal Section 16(2)(aa) PDF Workpaper has been generated on your CA Station.\n\nIssued by: ${firmName} (FRN: ${frn})\nChartered Accountants\nDPDP Act 2023 Certified`;
+    return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  /**
+   * Email client official Section 16(2)(aa) workpaper with QuestPDF attachment via backend API
+   */
+  static async emailClientWorkpaper(clientId: string, toEmail?: string): Promise<any> {
+    return await apiClient.post(`/reports/${clientId}/email-report`, { toEmail });
   }
 }
 

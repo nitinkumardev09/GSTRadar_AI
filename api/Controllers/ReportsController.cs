@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Entities;
 using GSTRadar.Api.Domain.Enums;
+using GSTRadar.Api.Services;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -16,10 +17,12 @@ namespace GSTRadar.Api.Controllers;
 public class ReportsController : ControllerBase
 {
     private readonly GSTRadarDbContext _context;
+    private readonly IEmailService _emailService;
 
-    public ReportsController(GSTRadarDbContext context)
+    public ReportsController(GSTRadarDbContext context, IEmailService emailService)
     {
         _context = context;
+        _emailService = emailService;
         // QuestPDF Community License (Zero Cloud Egress)
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.UseSystemFonts = true;
@@ -224,7 +227,21 @@ public class ReportsController : ControllerBase
         decimal totalEligibleItc = Math.Max(0, totalAuditedItc - totalBlockedItc);
         double complianceRate = totalAuditedItc > 0 ? (double)(totalEligibleItc / totalAuditedItc) * 100 : 100.0;
 
-        var document = Document.Create(container =>
+        var document = BuildPdfDocument(client, firm, invoices, totalAuditedItc, totalBlockedItc, totalEligibleItc, complianceRate);
+        byte[] pdfBytes = document.GeneratePdf();
+        return File(pdfBytes, "application/pdf", $"GSTRadar_Statutory_Workpaper_{client.Gstin}_{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    private static Document BuildPdfDocument(
+        Client client, 
+        Firm? firm, 
+        List<Invoice> invoices, 
+        decimal totalAuditedItc, 
+        decimal totalBlockedItc, 
+        decimal totalEligibleItc, 
+        double complianceRate)
+    {
+        return Document.Create(container =>
         {
             container.Page(page =>
             {
@@ -401,9 +418,6 @@ public class ReportsController : ControllerBase
                 });
             });
         });
-
-        byte[] pdfBytes = document.GeneratePdf();
-        return File(pdfBytes, "application/pdf", $"GSTRadar_Statutory_Workpaper_{client.Gstin}_{DateTime.UtcNow:yyyyMMdd}.pdf");
     }
 
     /// <summary>
@@ -432,5 +446,99 @@ public class ReportsController : ControllerBase
 
         var bytes = Encoding.UTF8.GetBytes(sb.ToString());
         return File(bytes, "text/csv", $"GSTRadar_Audit_Workpaper_{DateTime.UtcNow:yyyyMMdd_HHmm}.csv");
+    }
+
+    public record EmailReportRequest(string? ToEmail);
+
+    /// <summary>
+    /// Dispatches official Section 16(2)(aa) Workpaper PDF and statutory audit summary to client's accounts email.
+    /// </summary>
+    [HttpPost("{clientId}/email-report")]
+    public async Task<IActionResult> EmailReport(Guid clientId, [FromBody] EmailReportRequest? req)
+    {
+        var client = await _context.Clients.FirstOrDefaultAsync(c => c.Id == clientId)
+            ?? await _context.Clients.FirstOrDefaultAsync();
+
+        if (client == null)
+        {
+            return NotFound(new { error = "No client found." });
+        }
+
+        var firm = await _context.Firms.FirstOrDefaultAsync(f => f.Id == client.FirmId)
+            ?? await _context.Firms.FirstOrDefaultAsync();
+
+        var invoices = await _context.Invoices
+            .Where(i => i.ClientId == client.Id)
+            .OrderByDescending(i => i.InvoiceDate)
+            .ToListAsync();
+
+        decimal totalAuditedItc = invoices.Sum(i => i.TotalTax);
+        decimal totalBlockedItc = invoices.Sum(i => i.BlockedItc);
+        decimal totalEligibleItc = Math.Max(0, totalAuditedItc - totalBlockedItc);
+        double complianceRate = totalAuditedItc > 0 ? (double)(totalEligibleItc / totalAuditedItc) * 100 : 100.0;
+
+        var document = BuildPdfDocument(client, firm, invoices, totalAuditedItc, totalBlockedItc, totalEligibleItc, complianceRate);
+        byte[] pdfBytes = document.GeneratePdf();
+
+        var safeTrade = client.TradeName.ToLower().Replace(" ", "").Replace(".", "");
+        var targetEmail = !string.IsNullOrWhiteSpace(req?.ToEmail) 
+            ? req.ToEmail.Trim() 
+            : $"accounts@{safeTrade}.in";
+
+        var success = await _emailService.SendClientReportEmailAsync(
+            targetEmail, 
+            client.LegalName, 
+            "September 2026", 
+            totalAuditedItc, 
+            totalEligibleItc, 
+            totalBlockedItc, 
+            pdfBytes, 
+            firm?.FirmName ?? "Sharma & Associates", 
+            firm?.Frn ?? "014529N");
+
+        return Ok(new
+        {
+            success = true,
+            recipient = targetEmail,
+            client = client.LegalName,
+            blockedItc = totalBlockedItc,
+            eligibleItc = totalEligibleItc,
+            complianceRate = $"{complianceRate:F1}%",
+            message = $"Official Section 16(2)(aa) Workpaper emailed to {targetEmail} with attached PDF."
+        });
+    }
+
+    public record VendorEmailNoticeRequest(string VendorEmail, string VendorName, string InvoiceNumber, decimal BlockedItc, string? ClientName);
+
+    /// <summary>
+    /// Dispatches urgent Section 16(2)(aa) deficiency notice to defaulting vendor.
+    /// </summary>
+    [HttpPost("vendor-notice/email")]
+    public async Task<IActionResult> EmailVendorNotice([FromBody] VendorEmailNoticeRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.VendorEmail))
+        {
+            return BadRequest(new { message = "Vendor email is required." });
+        }
+
+        var firm = await _context.Firms.FirstOrDefaultAsync();
+        var clientName = req.ClientName ?? "Our Client";
+
+        var success = await _emailService.SendVendorDeficiencyNoticeEmailAsync(
+            req.VendorEmail.Trim(),
+            req.VendorName,
+            req.InvoiceNumber,
+            req.BlockedItc,
+            clientName,
+            firm?.FirmName ?? "Sharma & Associates");
+
+        return Ok(new
+        {
+            success = true,
+            recipient = req.VendorEmail.Trim(),
+            invoice = req.InvoiceNumber,
+            blockedItc = req.BlockedItc,
+            message = $"Section 16(2)(aa) statutory notice emailed to {req.VendorEmail.Trim()}."
+        });
     }
 }

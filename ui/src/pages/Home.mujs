@@ -112,14 +112,33 @@ state = muState({
 
   // Authentication & CA Registration state
   isAuthModalOpen: false,
-  isLoggedIn: true,
-  authMode: 'login', // 'login' or 'register'
+  isLoggedIn: false,
+  authTab: 'login', // 'login' | 'otp' | 'register' | 'forgot'
+  authAlertMessage: '',
+  authAlertClass: '',
+  authAlertIcon: 'ph-info',
+  authEmail: 'sharma.ca@firm.in',
+  authPassword: 'CAPartner@2026',
+  authMobile: '9876543210',
+  authOtpSent: false,
+  authOtpDestination: '',
+  authOtpDevCode: '',
+  forgotTarget: 'sharma.ca@firm.in',
+  forgotOtpSent: false,
+  forgotDevOtp: '',
+  regFirmName: '',
+  regFrn: '',
+  regPartnerName: '',
+  regEmail: '',
+  regPhone: '',
+  regCity: 'New Delhi',
+  regPassword: 'Pass@2026!',
   user: {
-    firmName: 'Sharma & Associates',
-    frn: '014529N',
-    partnerName: 'CA Nitin Sharma',
-    email: 'sharma.ca@firm.in',
-    avatar: 'NS',
+    firmName: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_firm') || 'null')?.firmName) || 'Sharma & Associates',
+    frn: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_firm') || 'null')?.frn) || '014529N',
+    partnerName: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.fullName) || 'CA Nitin Sharma',
+    email: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.email) || 'sharma.ca@firm.in',
+    avatar: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.avatar) || 'NS',
     plan: 'Firm Pro Plan (Flagship)'
   },
 
@@ -167,10 +186,41 @@ state = muState({
     scansTotal: 2500,
     renewalDate: '01-Nov-2026',
     status: 'ACTIVE'
-  }
+  },
+
+  // Modern Global Loader & Toast State
+  isLoading: false,
+  loadingTitle: 'Processing...',
+  loadingSubtitle: 'Please wait while CA Station synchronizes...',
+  toastMessage: '',
+  toastType: 'info',
+  isToastVisible: false
 });
 
 methods = {
+  showLoader(title = 'Processing...', subtitle = 'Please wait while CA Station synchronizes...') {
+    state.isLoading = true;
+    state.loadingTitle = title;
+    state.loadingSubtitle = subtitle;
+  },
+
+  hideLoader() {
+    state.isLoading = false;
+  },
+
+  showToast(message, type = 'info') {
+    state.toastMessage = message;
+    state.toastType = type;
+    state.isToastVisible = true;
+    if (methods._toastTimer) clearTimeout(methods._toastTimer);
+    methods._toastTimer = setTimeout(() => {
+      state.isToastVisible = false;
+    }, 3500);
+  },
+
+  hideToast() {
+    state.isToastVisible = false;
+  },
   setActiveTab(tab) {
     state.activeTab = tab;
     setTimeout(() => {
@@ -210,151 +260,303 @@ methods = {
     methods.setActiveTab('reviews');
   },
 
-  openAuthModal() {
-    state.isAuthModalOpen = true;
+  setAuthTabLogin() {
+    state.authTab = 'login';
+    state.authAlertMessage = '';
   },
 
-  closeAuthModal() {
+  setAuthTabOtp() {
+    state.authTab = 'otp';
+    state.authAlertMessage = '';
+  },
+
+  setAuthTabRegister() {
+    state.authTab = 'register';
+    state.authAlertMessage = '';
+  },
+
+  setAuthTabForgot() {
+    state.authTab = 'forgot';
+    state.authAlertMessage = '';
+  },
+
+  setAuthAlert(message, type = 'info') {
+    state.authAlertMessage = message;
+    state.authAlertClass = type === 'error' ? 'alert-danger' : (type === 'success' ? 'alert-success' : 'alert-info');
+    state.authAlertIcon = type === 'error' ? 'ph-warning-circle' : (type === 'success' ? 'ph-check-circle' : 'ph-info');
+  },
+
+  applyAuthResponse(res, successToast, rememberMe = true) {
+    if (res.token) {
+      if (rememberMe) {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('gstradar_auth_token', res.token);
+        }
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem('gstradar_auth_token');
+        }
+      } else {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('gstradar_auth_token', res.token);
+        }
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('gstradar_auth_token');
+        }
+      }
+    }
+    const targetStorage = rememberMe ? (typeof localStorage !== 'undefined' ? localStorage : null) : (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
+    if (res.user) {
+      state.user.partnerName = res.user.fullName;
+      state.user.email = res.user.email;
+      state.user.avatar = res.user.avatar || 'CA';
+      state.user.firmId = res.user.firmId;
+      if (targetStorage) {
+        targetStorage.setItem('gstradar_user', JSON.stringify(res.user));
+      }
+    }
+    if (res.firm) {
+      state.user.firmName = res.firm.firmName;
+      state.user.frn = res.firm.frn;
+      state.firm.name = res.firm.firmName;
+      state.firm.frn = res.firm.frn;
+      state.firm.city = res.firm.city;
+      state.firm.contactPhone = res.firm.contactPhone;
+      if (targetStorage) {
+        targetStorage.setItem('gstradar_firm', JSON.stringify(res.firm));
+      }
+    }
+    if (res.subscription) {
+      state.subscription.currentPlan = res.subscription.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : res.subscription.planTier;
+      state.subscription.scansTotal = res.subscription.scansQuota;
+      state.subscription.scansUsed = res.subscription.scansUsed;
+      state.subscription.status = res.subscription.status;
+    }
+
+    state.isLoggedIn = true;
     state.isAuthModalOpen = false;
+    methods.setAuthAlert(successToast, 'success');
+    methods.showToast(successToast, 'success');
+
+    // Trigger reconciliation grid & client dropdown load for this authenticated CA
+    setTimeout(() => {
+      methods.renderClientDropdown();
+      methods.mountReconGrid();
+      methods.syncWithBackend();
+    }, 60);
   },
 
-  setAuthLoginMode() {
-    state.authMode = 'login';
-  },
+  async submitEmailLogin() {
+    const emailEl = document.getElementById('auth-email-input');
+    const passEl = document.getElementById('auth-password-input');
+    const rememberEl = document.getElementById('auth-remember-me');
+    const rememberMe = rememberEl ? rememberEl.checked : true;
+    const email = (emailEl && emailEl.value.trim()) ? emailEl.value.trim() : (state.authEmail || 'sharma.ca@firm.in');
+    const password = passEl ? passEl.value : (state.authPassword || 'CAPartner@2026');
 
-  setAuthRegisterMode() {
-    state.authMode = 'register';
-  },
-
-  async handleGoogleLogin() {
+    methods.showLoader('Authorizing CA Terminal...', 'Verifying credentials & validating signed RFC 7519 JWT session...');
     try {
-      const res = await ApiService.login('sharma.ca@firm.in');
-      state.isLoggedIn = true;
-      if (res.user) {
-        state.user.partnerName = res.user.fullName;
-        state.user.email = res.user.email;
-        state.user.avatar = res.user.avatar;
-        state.user.firmId = res.user.firmId;
-      }
-      if (res.firm) {
-        state.user.firmName = res.firm.firmName;
-        state.user.frn = res.firm.frn;
-        state.firm.name = res.firm.firmName;
-      }
-      if (res.subscription) {
-        state.subscription.currentPlan = res.subscription.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : res.subscription.planTier;
-        state.subscription.scansTotal = res.subscription.scansQuota;
-        state.subscription.scansUsed = res.subscription.scansUsed;
-        state.subscription.status = res.subscription.status;
-      }
-      state.isAuthModalOpen = false;
-      alert(`Connected via Google Workspace! Signed in as ${state.user.partnerName} (${state.user.firmName}). Data active in PostgreSQL.`);
-    } catch {
-      state.isLoggedIn = true;
-      state.isAuthModalOpen = false;
-      alert('Logged in via Google Workspace! Connected as CA Nitin Sharma (FRN: 014529N).');
-    }
-  },
-
-  async handleManualAuth() {
-    const emailInput = document.getElementById('auth-login-email');
-    const passInput = document.getElementById('auth-login-password');
-    const emailToUse = (emailInput && emailInput.value.trim()) ? emailInput.value.trim() : (state.user.email || 'sharma.ca@firm.in');
-    const passwordToUse = passInput ? passInput.value : '';
-
-    try {
-      const res = await ApiService.login(emailToUse, passwordToUse);
-      state.isLoggedIn = true;
-      if (res.user) {
-        state.user.partnerName = res.user.fullName;
-        state.user.email = res.user.email;
-        state.user.avatar = res.user.avatar || 'CA';
-        state.user.firmId = res.user.firmId;
-      }
-      if (res.firm) {
-        state.user.firmName = res.firm.firmName;
-        state.user.frn = res.firm.frn;
-        state.firm.name = res.firm.firmName;
-      }
-      if (res.subscription) {
-        state.subscription.currentPlan = res.subscription.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : res.subscription.planTier;
-        state.subscription.scansTotal = res.subscription.scansQuota;
-        state.subscription.scansUsed = res.subscription.scansUsed;
-        state.subscription.status = res.subscription.status;
-      }
-      state.isAuthModalOpen = false;
-      alert(`🔐 CA Terminal Session Authorized!\n\n• Partner: ${state.user.partnerName}\n• Firm: ${state.user.firmName} (FRN: ${state.user.frn})\n• JWT saved to encrypted storage.\n• Zero Cloud Egress active.`);
-      
-      await methods.syncWithBackend();
+      methods.setAuthAlert('Verifying credentials & generating signed RFC 7519 JWT...', 'info');
+      const res = await ApiService.login(email, password, rememberMe);
+      methods.applyAuthResponse(res, `✓ Welcome, ${res.user?.fullName || 'CA Partner'}! Terminal Authorized.`, rememberMe);
+      methods.showToast(`Welcome back, ${res.user?.fullName || 'CA Partner'}!`, 'success');
     } catch (err) {
-      alert(`Authentication failed: ${err?.message || 'Invalid credentials'}`);
+      methods.setAuthAlert(err?.message || 'Invalid email or password. Please verify credentials.', 'error');
+      methods.showToast(err?.message || 'Authentication failed', 'error');
+    } finally {
+      methods.hideLoader();
     }
   },
 
-  async handleRegisterAuth() {
-    const firmInput = document.getElementById('auth-reg-firm');
-    const frnInput = document.getElementById('auth-reg-frn');
-    const partnerInput = document.getElementById('auth-reg-partner');
-    const emailInput = document.getElementById('auth-reg-email');
-    const passInput = document.getElementById('auth-reg-password');
+  async submitSendOtp() {
+    const mobileEl = document.getElementById('auth-mobile-input');
+    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '9876543210');
 
-    const firmName = firmInput ? firmInput.value.trim() : '';
-    const frn = frnInput ? frnInput.value.trim().toUpperCase() : '';
-    const partnerName = partnerInput ? partnerInput.value.trim() : '';
-    const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
-    const password = passInput ? passInput.value : 'Pass@2026!';
+    methods.showLoader('Dispatching Statutory OTP...', 'Generating 6-digit cryptographic OTP via HMAC SHA-256...');
+    try {
+      methods.setAuthAlert('Dispatching 6-digit statutory OTP to ' + destination + '...', 'info');
+      const res = await ApiService.sendOtp(destination, 'LOGIN');
+      state.authOtpSent = true;
+      state.authOtpDestination = destination;
+      state.authOtpDevCode = res.devOtp || '123456';
+      methods.setAuthAlert(`Statutory OTP ${res.devOtp} dispatched to +91 ${destination}. Valid for 10 mins.`, 'success');
+      methods.showToast(`Statutory OTP: ${res.devOtp}`, 'info');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'Failed to dispatch OTP.', 'error');
+      methods.showToast(err?.message || 'Failed to send OTP', 'error');
+    } finally {
+      methods.hideLoader();
+    }
+  },
+
+  async submitVerifyOtpLogin() {
+    const otpEl = document.getElementById('auth-otp-input');
+    const mobileEl = document.getElementById('auth-mobile-input');
+    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '9876543210');
+    const otp = (otpEl && otpEl.value.trim()) ? otpEl.value.trim() : (state.authOtpDevCode || '123456');
+
+    methods.showLoader('Verifying Statutory OTP...', 'Validating code against station security vault...');
+    try {
+      methods.setAuthAlert('Validating statutory OTP...', 'info');
+      const res = await ApiService.verifyOtp(destination, otp, 'LOGIN');
+      methods.applyAuthResponse(res, `✓ Mobile OTP Verified! Welcome, ${res.user?.fullName || 'CA Partner'}.`);
+      methods.showToast(`Welcome, ${res.user?.fullName || 'CA Partner'}!`, 'success');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'Invalid or expired OTP. Please enter the valid 6-digit OTP.', 'error');
+      methods.showToast('Invalid or expired OTP', 'error');
+    } finally {
+      methods.hideLoader();
+    }
+  },
+
+  async submitGoogleSso() {
+    methods.showLoader('Connecting to Google Workspace...', 'Securing identity token & checking CA Firm setup...');
+    try {
+      methods.setAuthAlert('Connecting to Google Workspace identity provider...', 'info');
+      const res = await ApiService.googleSso({
+        email: 'ca.sharma.professional@gmail.com',
+        name: 'CA Nitin Sharma',
+        avatar: 'NS'
+      });
+
+      if (res.needsFirmSetup) {
+        state.authTab = 'register';
+        state.regPartnerName = res.name || 'CA Nitin Sharma';
+        state.regEmail = res.email || 'ca.sharma.professional@gmail.com';
+        methods.setAuthAlert('Google Workspace identity verified! Please enter your CA Firm Legal Name & ICAI FRN to complete station setup.', 'success');
+        methods.showToast('Google verified! Please complete Firm details.', 'info');
+        return;
+      }
+
+      methods.applyAuthResponse(res, `✓ Google Workspace Single Sign-On Authorized! Welcome, ${res.user?.fullName}.`);
+      methods.showToast(`Google SSO Authorized: ${res.user?.fullName}`, 'success');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'Google SSO failed.', 'error');
+      methods.showToast(err?.message || 'Google SSO failed', 'error');
+    } finally {
+      methods.hideLoader();
+    }
+  },
+
+  async submitDemoLogin() {
+    methods.showLoader('Authorizing Demo CA Station...', 'Loading Sharma & Associates (FRN: 014529N)...');
+    try {
+      methods.setAuthAlert('Initializing Demo CA Station (Sharma & Associates)...', 'info');
+      const res = await ApiService.login('sharma.ca@firm.in', 'CAPartner@2026');
+      methods.applyAuthResponse(res, '✓ Demo Station Authorized: Sharma & Associates (FRN: 014529N).');
+      methods.showToast('Demo Station Loaded: Sharma & Associates', 'success');
+    } catch {
+      // Fallback
+      state.isLoggedIn = true;
+      methods.applyAuthResponse({
+        user: { fullName: 'CA Nitin Sharma', email: 'sharma.ca@firm.in', avatar: 'NS', firmId: 'f1111111-1111-1111-1111-111111111111' },
+        firm: { firmName: 'Sharma & Associates', frn: '014529N', city: 'New Delhi', contactPhone: '+919876543210' },
+        subscription: { planTier: 'FIRM_PRO', scansQuota: 2500, scansUsed: 42, status: 'ACTIVE' },
+        token: 'gst_jwt_demo_session'
+      }, '✓ Demo Station Loaded.');
+      methods.showToast('Demo Station Loaded: Sharma & Associates', 'success');
+    } finally {
+      methods.hideLoader();
+    }
+  },
+
+  async submitRegister() {
+    const firmEl = document.getElementById('reg-firm-name');
+    const frnEl = document.getElementById('reg-frn');
+    const partnerEl = document.getElementById('reg-partner-name');
+    const emailEl = document.getElementById('reg-email');
+    const phoneEl = document.getElementById('reg-phone');
+    const cityEl = document.getElementById('reg-city');
+    const passEl = document.getElementById('reg-password');
+
+    const firmName = firmEl ? firmEl.value.trim() : (state.regFirmName || 'Singhal & Associates');
+    const frn = frnEl ? frnEl.value.trim().toUpperCase() : (state.regFrn || '008765N');
+    const partnerName = partnerEl ? partnerEl.value.trim() : (state.regPartnerName || 'CA Rajesh Singhal');
+    const email = emailEl ? emailEl.value.trim().toLowerCase() : (state.regEmail || 'partner@singhal-ca.in');
+    const contactPhone = phoneEl ? phoneEl.value.trim() : (state.regPhone || '9812345678');
+    const city = cityEl ? cityEl.value.trim() : (state.regCity || 'New Delhi');
+    const password = passEl ? passEl.value : (state.regPassword || 'Pass@2026!');
 
     if (!firmName || !frn || !email) {
-      alert('Please provide CA Firm Name, ICAI FRN, and Official Email.');
+      methods.setAuthAlert('Please fill required fields: CA Firm Legal Name, ICAI FRN, and Official Email.', 'error');
+      methods.showToast('Please fill all required fields.', 'error');
       return;
     }
 
+    methods.showLoader('Registering CA Firm...', 'Encrypting credentials via PBKDF2 & provisioning station in PostgreSQL 16...');
     try {
+      methods.setAuthAlert('Encrypting password with PBKDF2 & provisioning CA Station in PostgreSQL...', 'info');
       const res = await ApiService.register({
         firmName,
         frn,
-        partnerName: partnerName || 'CA Partner',
+        partnerName,
         email,
         password,
-        city: 'New Delhi',
-        contactPhone: '+919876543200'
+        city,
+        contactPhone
       });
 
-      state.isLoggedIn = true;
-      if (res.user) {
-        state.user.partnerName = res.user.fullName;
-        state.user.email = res.user.email;
-        state.user.avatar = res.user.avatar || 'CA';
-        state.user.firmId = res.user.firmId;
-      }
-      if (res.firm) {
-        state.user.firmName = res.firm.firmName;
-        state.user.frn = res.firm.frn;
-        state.firm.name = res.firm.firmName;
-      }
-      if (res.subscription) {
-        state.subscription.currentPlan = 'Firm Pro Plan';
-        state.subscription.scansTotal = res.subscription.scansQuota;
-        state.subscription.scansUsed = 0;
-        state.subscription.status = 'ACTIVE';
-      }
-      state.isAuthModalOpen = false;
-      alert(`🎉 CA Firm Registered Successfully!\n\n` +
-            `• Firm: ${state.user.firmName}\n` +
-            `• FRN: ${state.user.frn}\n` +
-            `• Partner: ${state.user.partnerName}\n` +
-            `• 30-Day Firm Pro Trial Activated (2,500 Scans)!\n\n` +
-            `CA workstation station active in PostgreSQL.`);
-
-      await methods.syncWithBackend();
+      methods.applyAuthResponse(res, `🎉 CA Firm Registered! Welcome, ${partnerName} (${firmName}). 30-Day Pro Trial Active!`);
+      methods.showToast(`Firm Registered: ${firmName}!`, 'success');
     } catch (err) {
-      alert(`Registration failed: ${err?.message || 'Server error'}`);
+      methods.setAuthAlert(err?.message || 'Registration failed.', 'error');
+      methods.showToast(err?.message || 'Registration failed', 'error');
+    } finally {
+      methods.hideLoader();
     }
   },
 
-  handleLogout() {
-    state.isLoggedIn = false;
-    alert('Logged out of CA station session.');
+  async submitForgotPasswordOtp() {
+    const targetEl = document.getElementById('forgot-target-input');
+    const target = (targetEl && targetEl.value.trim()) ? targetEl.value.trim() : (state.forgotTarget || 'sharma.ca@firm.in');
+
+    try {
+      methods.setAuthAlert('Dispatching password reset OTP to ' + target + '...', 'info');
+      const res = await ApiService.forgotPassword(target);
+      state.forgotOtpSent = true;
+      state.forgotTarget = target;
+      state.forgotDevOtp = res.devOtp || '123456';
+      methods.setAuthAlert(`Password reset OTP: ${res.devOtp} dispatched to ${target}.`, 'success');
+      methods.showToast(`Reset OTP: ${res.devOtp}`, 'info');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'No registered account found with this email or mobile.', 'error');
+    }
+  },
+
+  async submitResetPassword() {
+    const targetEl = document.getElementById('forgot-target-input');
+    const otpEl = document.getElementById('forgot-otp-input');
+    const newPassEl = document.getElementById('forgot-new-password');
+
+    const emailOrPhone = targetEl ? targetEl.value.trim() : state.forgotTarget;
+    const otp = otpEl ? otpEl.value.trim() : state.forgotDevOtp;
+    const newPassword = newPassEl ? newPassEl.value : 'CAPartner@2026';
+
+    try {
+      methods.setAuthAlert('Validating OTP and re-hashing password with PBKDF2...', 'info');
+      await ApiService.resetPassword({ emailOrPhone, otp, newPassword });
+      state.forgotOtpSent = false;
+      state.authTab = 'login';
+      methods.setAuthAlert('✓ Password updated securely in PostgreSQL! Please login with your new password.', 'success');
+      methods.showToast('Password reset successful! Please login.', 'success');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'Password reset failed. Invalid or expired OTP.', 'error');
+    }
+  },
+
+  async handleSignOut() {
+    methods.showLoader('Signing Out of CA Station...', 'Clearing JWT session tokens and locking terminal (DPDP Act 2023)...');
+    try {
+      await new Promise(r => setTimeout(r, 600));
+      ApiService.logout();
+      state.isLoggedIn = false;
+      state.authTab = 'login';
+      state.authOtpSent = false;
+      state.forgotOtpSent = false;
+      methods.setAuthAlert('Signed out successfully from CA Station. Terminal session locked.', 'info');
+      methods.showToast('Signed out of CA Station.', 'info');
+    } finally {
+      methods.hideLoader();
+    }
   },
 
   openReviewModal() {
@@ -622,6 +824,19 @@ methods = {
     window.open('https://wa.me/' + (phone || '').replace(/[^0-9]/g, '') + '?text=' + text, '_blank');
   },
 
+  dispatchEmailNotice(vendorName, invoiceNumber, blockedItc) {
+    const curr = methods.getSelectedClient() || {};
+    const url = ApiService.createEmailNoticeUrl(
+      'billing@accounts.in',
+      vendorName,
+      invoiceNumber,
+      blockedItc,
+      curr.tradeName || 'Our Client',
+      state.user?.firmName || 'Sharma & Associates (CA)'
+    );
+    window.open(url, '_blank');
+  },
+
   async trigger2bUpload() {
     const input = document.createElement('input');
     input.type = 'file';
@@ -844,24 +1059,22 @@ methods = {
     const file = event?.target?.files?.[0];
     if (!file) return;
 
+    methods.showLoader('Ingesting Purchase Register...', `Parsing ${file.name} books and calculating input tax credits...`);
     try {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       const res = await ApiService.uploadPurchaseRegister(file, clientId);
-      alert(`✅ Purchase Register Successfully Ingested!\n\n` +
-            `• File: ${res.fileName}\n` +
-            `• Total Records: ${res.totalRecords} (${res.addedCount} new, ${res.updatedCount} updated)\n` +
-            `• Total Tax Claimed: ₹${methods.formatINR(res.totalTaxClaimed)}\n\n` +
-            `Client books updated. Cross-reconciling with GSTR-2B under Section 16(2)(aa)...`);
-      
       await methods.switchClient(clientId);
+      methods.showToast(`Purchase Register Ingested: ${res.totalRecords} records (₹${methods.formatINR(res.totalTaxClaimed)} tax)`, 'success');
     } catch (err) {
-      alert('Failed to upload purchase register: ' + (err?.message || 'Server error'));
+      methods.showToast('Failed to upload purchase register: ' + (err?.message || 'Server error'), 'error');
     } finally {
       if (event?.target) event.target.value = '';
+      methods.hideLoader();
     }
   },
 
   async loadSamplePurchaseRegister() {
+    methods.showLoader('Ingesting 1-Click Purchase Register...', 'Loading Tally Prime export & syncing books to PostgreSQL...');
     try {
       const response = await fetch('/sample_purchase_register.csv');
       const blob = await response.blob();
@@ -869,15 +1082,12 @@ methods = {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       
       const res = await ApiService.uploadPurchaseRegister(file, clientId);
-      alert(`⚡ 1-Click Purchase Register Ingested!\n\n` +
-            `• Source: Tally Prime Statutory Export\n` +
-            `• Records Ingested: ${res.totalRecords} (${res.addedCount} new, ${res.updatedCount} updated)\n` +
-            `• Total Tax Claimed: ₹${methods.formatINR(res.totalTaxClaimed)}\n\n` +
-            `Books of accounts synced to PostgreSQL. Ready for Section 16(2)(aa) cross-audit.`);
-
       await methods.switchClient(clientId);
+      methods.showToast(`Ingested ${res.totalRecords} records from Tally Prime (₹${methods.formatINR(res.totalTaxClaimed)})`, 'success');
     } catch (err) {
-      alert('Failed to sync sample purchase register: ' + (err?.message || 'Server error'));
+      methods.showToast('Failed to sync sample purchase register: ' + (err?.message || 'Server error'), 'error');
+    } finally {
+      methods.hideLoader();
     }
   },
 
@@ -890,26 +1100,22 @@ methods = {
     const file = event?.target?.files?.[0];
     if (!file) return;
 
+    methods.showLoader('Cross-Reconciling GSTR-2B...', `Matching ${file.name} against books under Section 16(2)(aa)...`);
     try {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       const res = await ApiService.upload2bStatement(file, clientId);
-      alert(`📊 GSTR-2B Statement Successfully Reconciled!\n\n` +
-            `• Statement File: ${res.fileName}\n` +
-            `• Portal Invoices: ${res.portalInvoicesCount}\n` +
-            `• Reconciled Matches: ${res.matchedCount}\n` +
-            `• Section 16(2)(aa) Discrepancies: ${res.mismatchedCount}\n` +
-            `• Ineligible ITC Blocked: ₹${methods.formatINR(res.blockedItc)}\n` +
-            `• Statutory Compliance Rate: ${res.complianceRate}`);
-
       await methods.switchClient(clientId);
+      methods.showToast(`GSTR-2B Reconciled! ${res.matchedCount} matched, Blocked ITC: ₹${methods.formatINR(res.blockedItc)}`, 'success');
     } catch (err) {
-      alert('Failed to process GSTR-2B statement: ' + (err?.message || 'Server error'));
+      methods.showToast('Failed to process GSTR-2B statement: ' + (err?.message || 'Server error'), 'error');
     } finally {
       if (event?.target) event.target.value = '';
+      methods.hideLoader();
     }
   },
 
   async loadSample2bStatement() {
+    methods.showLoader('Cross-Reconciling GSTR-2B Statement...', 'Executing Section 16(2)(aa) statutory audit engine...');
     try {
       const response = await fetch('/sample_gstr2b.json');
       const blob = await response.blob();
@@ -917,35 +1123,33 @@ methods = {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       
       const res = await ApiService.upload2bStatement(file, clientId);
-      alert(`⚡ 1-Click GSTR-2B Portal Statement Ingested!\n\n` +
-            `• Statement: sample_gstr2b.json\n` +
-            `• Portal Invoices: ${res.portalInvoicesCount}\n` +
-            `• Section 16(2)(aa) Matches: ${res.matchedCount}\n` +
-            `• Discrepancies Detected: ${res.mismatchedCount}\n` +
-            `• Ineligible ITC Blocked: ₹${methods.formatINR(res.blockedItc)}\n` +
-            `• Compliance Rate: ${res.complianceRate}`);
-
       await methods.switchClient(clientId);
+      methods.showToast(`GSTR-2B Reconciled! Compliance: ${res.complianceRate}, Blocked: ₹${methods.formatINR(res.blockedItc)}`, 'success');
     } catch (err) {
-      alert('Failed to sync sample 2B: ' + (err?.message || 'Server error'));
+      methods.showToast('Failed to sync sample 2B: ' + (err?.message || 'Server error'), 'error');
+    } finally {
+      methods.hideLoader();
     }
   },
 
   async dispatchAllDeficiencyNotices() {
+    methods.showLoader('Dispatching Statutory Notices...', 'Generating Section 16(2)(aa) deficiency recovery notices in PostgreSQL...');
     try {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       const res = await ApiService.dispatchAllNotices(clientId);
       if (res && res.dispatchedCount > 0) {
-        alert(`🚀 Statutory Notices Dispatched!\n\n` +
-              `• Defaulting Vendors Notified: ${res.dispatchedCount}\n` +
-              `• Total Blocked ITC under recovery: ₹${methods.formatINR(res.totalBlockedItc)}\n` +
-              `• Statutory Basis: Section 16(2)(aa) CGST Act 2017`);
+        methods.showToast(`Statutory Notices Dispatched! ${res.dispatchedCount} vendors notified (₹${methods.formatINR(res.totalBlockedItc)} blocked)`, 'success');
         await methods.switchClient(clientId);
+        if (res.notices && res.notices.length > 0 && res.notices[0].whatsAppUrl) {
+          window.open(res.notices[0].whatsAppUrl, '_blank');
+        }
       } else {
-        alert('All vendors are compliant or notices have already been sent.');
+        methods.showToast('All vendors are compliant or notices have already been sent.', 'info');
       }
     } catch (err) {
-      alert('Error dispatching notices: ' + (err?.message || 'Server error'));
+      methods.showToast('Error dispatching notices: ' + (err?.message || 'Server error'), 'error');
+    } finally {
+      methods.hideLoader();
     }
   },
 
@@ -962,6 +1166,39 @@ methods = {
   exportWorkpaper() {
     const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
     window.open(ApiService.getCsvExportUrl(clientId), '_blank');
+  },
+
+  async handleEmailClientWorkpaper() {
+    const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+    const curr = methods.getSelectedClient() || {};
+    const defaultEmail = `accounts@${(curr.tradeName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '')}.in`;
+    const targetEmail = prompt(`Enter client accounts email to send Section 16(2)(aa) Workpaper PDF:`, defaultEmail);
+    if (!targetEmail || !targetEmail.trim()) return;
+
+    try {
+      methods.showToast('Generating QuestPDF workpaper & emailing to client...', 'info');
+      const res = await ApiService.emailClientWorkpaper(clientId, targetEmail.trim());
+      alert(`📧 Official Statutory Workpaper Dispatched!\n\n` +
+            `• Client: ${curr.tradeName || 'Client'}\n` +
+            `• Recipient: ${res.recipient || targetEmail}\n` +
+            `• Attached: Section-16-2-aa-Audit-Report.pdf\n` +
+            `• Blocked ITC Noticed: ₹${methods.formatINR(res.blockedItc || 0)}\n\n` +
+            `Dispatched via GSTRadar AI Secure Email Service (Zero Cloud Egress).`);
+      methods.showToast(`✓ Workpaper emailed to ${targetEmail}`, 'success');
+    } catch (err) {
+      // Graceful fallback to 1-tap mailto link
+      const mailtoUrl = ApiService.createClientReportEmailUrl(
+        targetEmail.trim(), 
+        curr.tradeName || 'Client',
+        'September 2026',
+        state.auditSummary?.totalBlockedItc || 49500,
+        state.auditSummary?.eligibleItc || 73800,
+        state.user?.firmName || 'Sharma & Associates',
+        state.user?.frn || '014529N'
+      );
+      window.open(mailtoUrl, '_blank');
+      methods.showToast('Opened statutory mailto draft in your mail app.', 'info');
+    }
   },
 
   mountReconGrid() {
@@ -1046,13 +1283,19 @@ methods = {
           field: 'action',
           title: 'Recovery Action',
           sortable: false,
-          width: '170px',
+          width: '195px',
           template: (row) => {
             if (row.rawBlockedItc > 0) {
-              return '<button class="mu-btn mu-btn-sm btn-wa-grid" onclick="window.__gstradar_wa(\'' + 
+              return '<div class="grid-actions-dual">' +
+                     '<button class="mu-btn mu-btn-sm btn-wa-grid" title="Send WhatsApp Recovery Notice" onclick="window.__gstradar_wa(\'' + 
                      row.vendorName.replace(/'/g, "\\'") + '\', \'' + row.invoice + '\', ' + 
                      row.rawBlockedItc + ', \'' + row.phone + '\')">' +
-                     '<i class="ph-bold ph-whatsapp-logo"></i> Send Notice</button>';
+                     '<i class="ph-bold ph-whatsapp-logo"></i> WA</button>' +
+                     '<button class="mu-btn mu-btn-sm btn-email-grid" title="Send Statutory Email Deficiency Notice (mailto)" onclick="window.__gstradar_email_notice(\'' + 
+                     row.vendorName.replace(/'/g, "\\'") + '\', \'' + row.invoice + '\', ' + 
+                     row.rawBlockedItc + '\')">' +
+                     '<i class="ph-bold ph-envelope"></i> Email</button>' +
+                     '</div>';
             }
             return '<span class="matched-badge-clean"><i class="ph-bold ph-check-circle"></i> Ready for 3B</span>';
           }
@@ -1208,6 +1451,9 @@ if (typeof window !== 'undefined') {
   window.__gstradar_wa = (vName, invNo, blockedAmt, phone) => {
     methods.dispatchWhatsApp(vName, invNo, blockedAmt, phone);
   };
+  window.__gstradar_email_notice = (vName, invNo, blockedAmt) => {
+    methods.dispatchEmailNotice(vName, invNo, blockedAmt);
+  };
   window.__gstradar_switch_client = (clientId) => {
     methods.switchClient(clientId);
   };
@@ -1229,24 +1475,23 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Initial auto-mount and live sync when DOM is ready
+// Initial launch: Always open unified Login & Sign Up page first
 setTimeout(() => {
-  methods.renderClientDropdown();
-  methods.mountReconGrid();
-  methods.syncWithBackend();
+  state.isLoggedIn = false;
+  state.authTab = 'login';
 }, 60);
 </mu>
 <mu-template>
   <div class="enterprise-app-root">
 
-    <!-- Top Executive Navigation Bar -->
-    <header class="executive-top-navbar">
-      <div class="navbar-inner">
+    <!-- AUTHENTICATION PORTAL (Default Landing Page when not signed in) -->
+    <div class="ca-auth-portal-viewport" style="display: ${state.isLoggedIn ? 'none' : 'flex'};">
+      <div class="auth-station-hero-card">
         
-        <!-- Left Brand & CA Firm Credentials -->
-        <div class="navbar-brand-group">
-          <div class="official-logo-icon">
-            <svg width="40" height="40" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Portal Brand Header -->
+        <div class="auth-portal-header">
+          <div class="auth-logo-badge">
+            <svg width="44" height="44" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"></path>
               <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
               <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
@@ -1255,59 +1500,316 @@ setTimeout(() => {
               <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
             </svg>
           </div>
-          <div class="brand-text-block">
-            <div class="brand-heading-row">
-              <span class="brand-title">GSTRadar AI</span>
-              <span class="enterprise-badge">Firm Pro Plan (Flagship)</span>
-              <span class="mulanui-badge">MulanGrid Powered</span>
+          <div class="auth-portal-titles">
+            <h1 class="auth-portal-title">GSTRadar <span class="badge-ai">AI</span></h1>
+            <p class="auth-portal-subtitle">National CA Station • Section 16(2)(aa) Automated Invoice Reconciliation</p>
+          </div>
+        </div>
+
+        <!-- Statutory Badges Strip -->
+        <div class="statutory-cert-strip">
+          <span class="cert-pill"><i class="ph-bold ph-shield-check text-teal"></i> Zero Cloud Egress</span>
+          <span class="cert-pill"><i class="ph-bold ph-lock-key text-amber"></i> DPDP Act 2023</span>
+          <span class="cert-pill"><i class="ph-bold ph-buildings text-cyan"></i> ICAI FRN Verified</span>
+          <span class="cert-pill"><i class="ph-bold ph-key text-emerald"></i> PBKDF2 + JWT Secure</span>
+        </div>
+
+        <!-- Auth Navigation Tabs: Sign In & Sign Up / Register on the same page -->
+        <div class="auth-tabs-pill-nav">
+          <button type="button" class="auth-tab-pill ${state.authTab === 'login' ? 'active' : ''}" mu-click="methods.setAuthTabLogin">
+            <i class="ph-bold ph-sign-in"></i> Sign In
+          </button>
+          <button type="button" class="auth-tab-pill ${state.authTab === 'register' ? 'active' : ''}" mu-click="methods.setAuthTabRegister">
+            <i class="ph-bold ph-user-plus"></i> Sign Up / Register
+          </button>
+          <button type="button" class="auth-tab-pill ${state.authTab === 'otp' ? 'active' : ''}" mu-click="methods.setAuthTabOtp">
+            <i class="ph-bold ph-device-mobile"></i> Mobile OTP
+          </button>
+          <button type="button" class="auth-tab-pill ${state.authTab === 'forgot' ? 'active' : ''}" mu-click="methods.setAuthTabForgot">
+            <i class="ph-bold ph-key"></i> Forgot Password
+          </button>
+        </div>
+
+        <!-- Auth Alert / Notification -->
+        <div class="auth-alert-box ${state.authAlertClass}" style="display: ${state.authAlertMessage ? 'flex' : 'none'};">
+          <i class="ph-bold ${state.authAlertIcon}"></i>
+          <span>${state.authAlertMessage}</span>
+        </div>
+
+        <!-- TAB 1: EMAIL & PASSWORD LOGIN -->
+        <div class="auth-tab-content" style="display: ${state.authTab === 'login' ? 'block' : 'none'};">
+          <div class="auth-form-card">
+            <div class="form-group">
+              <label><i class="ph-bold ph-envelope"></i> Official CA Partner Email or FRN</label>
+              <input type="email" id="auth-email-input" class="auth-input font-medium" placeholder="partner@sharma-ca.in" value="${state.authEmail || 'sharma.ca@firm.in'}">
             </div>
-            <div class="brand-firm-sub">
-              <span>Sharma &amp; Associates (FRN: 014529N)</span>
-              <span class="bullet-sep">•</span>
-              <span class="text-teal">Section 16(2)(aa) Recovery Copilot</span>
+            <div class="form-group">
+              <div class="label-with-action">
+                <label><i class="ph-bold ph-lock"></i> Station Password</label>
+                <button type="button" class="btn-text-link" mu-click="methods.setAuthTabForgot">Forgot Password?</button>
+              </div>
+              <input type="password" id="auth-password-input" class="auth-input font-mono" placeholder="Enter station password" value="${state.authPassword || 'CAPartner@2026'}">
+            </div>
+            
+            <div class="remember-row">
+              <label class="remember-label">
+                <input type="checkbox" id="auth-remember-me" checked>
+                <span>Remember this CA Terminal (7-Day Signed JWT Session)</span>
+              </label>
+            </div>
+
+            <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitEmailLogin">
+              <i class="ph-bold ph-lock-key"></i>
+              <span>Access CA Terminal (JWT Secure)</span>
+            </button>
+
+            <div class="auth-divider">
+              <span>OR FAST ACCESS</span>
+            </div>
+
+            <div class="fast-access-buttons">
+              <!-- Google SSO Simulation Button -->
+              <button type="button" class="mu-btn btn-google-sso" mu-click="methods.submitGoogleSso">
+                <svg width="18" height="18" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"></path>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"></path>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"></path>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"></path>
+                </svg>
+                <span>Continue with Google Workspace</span>
+              </button>
+
+              <!-- 1-Click CA Partner Demo -->
+              <button type="button" class="mu-btn btn-demo-quick" mu-click="methods.submitDemoLogin">
+                <i class="ph-bold ph-lightning text-amber"></i>
+                <span>1-Click Demo: Sharma &amp; Associates (FRN: 014529N)</span>
+              </button>
+            </div>
+
+            <div class="auth-footer-toggle">
+              <span>New CA Firm?</span>
+              <button type="button" class="btn-text-link font-semibold text-teal" mu-click="methods.setAuthTabRegister">Sign Up &amp; Register Firm</button>
             </div>
           </div>
         </div>
 
-        <!-- Right Quick Actions & Security Badges -->
-        <div class="navbar-actions-group">
-          <div class="security-chip">
-            <span class="pulse-indicator"></span>
-            <span>Zero Cloud Egress • DPDP Act 2023 Certified</span>
+        <!-- TAB 2: MOBILE OTP LOGIN -->
+        <div class="auth-tab-content" style="display: ${state.authTab === 'otp' ? 'block' : 'none'};">
+          <div class="auth-form-card">
+            <div class="form-group">
+              <label><i class="ph-bold ph-device-mobile"></i> Registered CA Mobile Number</label>
+              <div class="mobile-input-group">
+                <span class="mobile-prefix">+91</span>
+                <input type="tel" id="auth-mobile-input" class="auth-input font-mono" placeholder="9876543210" maxlength="10" value="${state.authMobile || '9876543210'}">
+                <button type="button" class="mu-btn mu-btn-sm mu-btn-outline btn-send-otp" mu-click="methods.submitSendOtp">
+                  <i class="ph-bold ph-paper-plane-tilt"></i>
+                  <span>${state.authOtpSent ? 'Resend' : 'Send OTP'}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- OTP Input Section -->
+            <div class="form-group" style="display: ${state.authOtpSent ? 'block' : 'none'};">
+              <div class="label-with-action">
+                <label><i class="ph-bold ph-shield-check text-teal"></i> Enter 6-Digit Statutory OTP</label>
+                <span class="otp-hint-badge">Valid for 10 mins</span>
+              </div>
+              <input type="text" id="auth-otp-input" class="auth-input font-mono otp-box-input" placeholder="• • • • • •" maxlength="6" value="${state.authOtpDevCode || ''}">
+              <div class="otp-quick-fill" style="display: ${state.authOtpDevCode ? 'block' : 'none'};">
+                <small class="text-teal font-medium">✓ Statutory OTP Dispatched: <strong>${state.authOtpDevCode}</strong> (Auto-detected)</small>
+              </div>
+            </div>
+
+            <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitVerifyOtpLogin">
+              <i class="ph-bold ph-check-circle"></i>
+              <span>Verify OTP &amp; Enter CA Station</span>
+            </button>
           </div>
+        </div>
 
-          <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
-            <i class="ph-bold ph-camera"></i>
-            <span class="btn-label-desktop">Scan Bill (PaddleOCR)</span>
-            <span class="btn-label-mobile">Scan</span>
-          </button>
+        <!-- TAB 3: REGISTER CA FIRM -->
+        <div class="auth-tab-content" style="display: ${state.authTab === 'register' ? 'block' : 'none'};">
+          <div class="auth-form-card">
+            <!-- Google Sign Up Button -->
+            <div class="fast-access-buttons" style="margin-bottom: 16px;">
+              <button type="button" class="mu-btn btn-google-sso" mu-click="methods.submitGoogleSso">
+                <svg width="18" height="18" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"></path>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"></path>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"></path>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"></path>
+                </svg>
+                <span>Sign up with Google Workspace</span>
+              </button>
+            </div>
 
-          <button class="mu-btn mu-btn-outline btn-action-sync" mu-click="methods.trigger2bUpload" title="Sync GSTR-2B Statement">
-            <i class="ph-bold ph-file-arrow-up"></i>
-            <span class="btn-label-desktop">Sync 2B Portal</span>
-            <span class="btn-label-mobile">Sync</span>
-          </button>
+            <div class="auth-divider" style="margin-bottom: 16px;">
+              <span>OR REGISTER WITH ICAI CREDENTIALS</span>
+            </div>
 
-          <button class="mu-btn mu-btn-danger btn-action-pdf" mu-click="methods.exportPdf" title="Download Official Section 16(2)(aa) PDF Workpaper" style="background: #dc2626; color: #fff; border-color: #dc2626;">
-            <i class="ph-bold ph-file-pdf"></i>
-            <span class="btn-label-desktop">PDF Report</span>
-            <span class="btn-label-mobile">PDF</span>
-          </button>
+            <div class="form-grid-2col">
+              <div class="form-group">
+                <label><i class="ph-bold ph-buildings"></i> CA Firm Legal Name</label>
+                <input type="text" id="reg-firm-name" class="auth-input" placeholder="e.g. Singhal &amp; Associates" value="${state.regFirmName || ''}">
+              </div>
+              <div class="form-group">
+                <label><i class="ph-bold ph-certificate"></i> ICAI Firm Reg Number (FRN)</label>
+                <input type="text" id="reg-frn" class="auth-input font-mono text-uppercase" placeholder="e.g. 008765N" maxlength="10" value="${state.regFrn || ''}">
+              </div>
+            </div>
 
-          <button class="mu-btn mu-btn-outline btn-action-export" mu-click="methods.exportWorkpaper" title="Export CA Workpaper CSV">
-            <i class="ph-bold ph-download-simple"></i>
-            <span class="btn-label-desktop">Export CSV</span>
-            <span class="btn-label-mobile">CSV</span>
-          </button>
+            <div class="form-grid-2col">
+              <div class="form-group">
+                <label><i class="ph-bold ph-user"></i> Principal Partner Name</label>
+                <input type="text" id="reg-partner-name" class="auth-input" placeholder="e.g. CA Rajesh Singhal" value="${state.regPartnerName || ''}">
+              </div>
+              <div class="form-group">
+                <label><i class="ph-bold ph-envelope"></i> Official CA Email</label>
+                <input type="email" id="reg-email" class="auth-input" placeholder="partner@singhal-ca.in" value="${state.regEmail || ''}">
+              </div>
+            </div>
 
-          <button class="mu-btn mu-btn-outline btn-action-auth" mu-click="methods.openAuthModal" title="CA Firm Login / Register">
-            <i class="ph-bold ph-user-circle text-teal"></i>
-            <span class="desktop-only-text">CA Station</span>
-          </button>
+            <div class="form-grid-2col">
+              <div class="form-group">
+                <label><i class="ph-bold ph-phone"></i> Mobile Number (WhatsApp Alerts)</label>
+                <input type="tel" id="reg-phone" class="auth-input font-mono" placeholder="9812345678" maxlength="10" value="${state.regPhone || ''}">
+              </div>
+              <div class="form-group">
+                <label><i class="ph-bold ph-map-pin"></i> City / State</label>
+                <input type="text" id="reg-city" class="auth-input" placeholder="Mumbai, Maharashtra" value="${state.regCity || 'New Delhi'}">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label><i class="ph-bold ph-lock-key"></i> Station Password (PBKDF2 Encrypted in DB)</label>
+              <input type="password" id="reg-password" class="auth-input font-mono" placeholder="Minimum 8 characters" value="${state.regPassword || 'Singhal@2026!'}">
+            </div>
+
+            <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitRegister">
+              <i class="ph-bold ph-buildings"></i>
+              <span>Register CA Firm &amp; Activate 30-Day Pro Trial</span>
+            </button>
+
+            <div class="auth-footer-toggle">
+              <span>Already registered?</span>
+              <button type="button" class="btn-text-link font-semibold text-teal" mu-click="methods.setAuthTabLogin">Sign In to Existing Station</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: FORGOT PASSWORD / RESET -->
+        <div class="auth-tab-content" style="display: ${state.authTab === 'forgot' ? 'block' : 'none'};">
+          <div class="auth-form-card">
+            <div class="form-group">
+              <label><i class="ph-bold ph-envelope"></i> Enter Registered Email or Mobile</label>
+              <div class="mobile-input-group">
+                <input type="text" id="forgot-target-input" class="auth-input" placeholder="partner@sharma-ca.in or 9876543210" value="${state.forgotTarget || 'sharma.ca@firm.in'}">
+                <button type="button" class="mu-btn mu-btn-sm mu-btn-outline" mu-click="methods.submitForgotPasswordOtp">
+                  <i class="ph-bold ph-paper-plane-tilt"></i>
+                  <span>Send OTP</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group" style="display: ${state.forgotOtpSent ? 'block' : 'none'};">
+              <label><i class="ph-bold ph-shield-check text-teal"></i> 6-Digit Password Reset OTP</label>
+              <input type="text" id="forgot-otp-input" class="auth-input font-mono" placeholder="Enter 6-digit OTP" maxlength="6" value="${state.forgotDevOtp || ''}">
+            </div>
+
+            <div class="form-group" style="display: ${state.forgotOtpSent ? 'block' : 'none'};">
+              <label><i class="ph-bold ph-lock"></i> Set New Secure Station Password</label>
+              <input type="password" id="forgot-new-password" class="auth-input font-mono" placeholder="Enter new password" value="CAPartner@2026">
+            </div>
+
+            <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" style="display: ${state.forgotOtpSent ? 'flex' : 'none'};" mu-click="methods.submitResetPassword">
+              <i class="ph-bold ph-arrow-counter-clockwise"></i>
+              <span>Update Password &amp; Login</span>
+            </button>
+          </div>
         </div>
 
       </div>
-    </header>
+    </div>
+
+    <!-- MAIN DASHBOARD VIEWPORT (Visible only when Authenticated) -->
+    <div class="ca-dashboard-viewport" style="display: ${state.isLoggedIn ? 'block' : 'none'};">
+
+      <!-- Top Executive Navigation Bar -->
+      <header class="executive-top-navbar">
+        <div class="navbar-inner">
+          
+          <!-- Left Brand & CA Firm Credentials -->
+          <div class="navbar-brand-group">
+            <div class="official-logo-icon">
+              <svg width="40" height="40" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"></path>
+                <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
+                <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
+                <circle cx="60" cy="58" r="6" fill="#0284c7"></circle>
+                <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
+                <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
+              </svg>
+            </div>
+            <div class="brand-text-block">
+              <div class="brand-heading-row">
+                <span class="brand-title">GSTRadar AI</span>
+                <span class="enterprise-badge">${state.subscription.currentPlan || 'Firm Pro Plan (Flagship)'}</span>
+                <span class="mulanui-badge">MulanGrid Powered</span>
+              </div>
+              <div class="brand-firm-sub">
+                <span>${state.user.firmName || state.firm.firmName} (FRN: ${state.user.frn || state.firm.frn})</span>
+                <span class="bullet-sep">•</span>
+                <span class="text-teal">${state.user.partnerName || 'CA Partner'}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Quick Actions & Security Badges -->
+          <div class="navbar-actions-group">
+            <div class="security-chip">
+              <span class="pulse-indicator"></span>
+              <span>Zero Cloud Egress • DPDP Act 2023 Certified</span>
+            </div>
+
+            <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
+              <i class="ph-bold ph-camera"></i>
+              <span class="btn-label-desktop">Scan Bill (PaddleOCR)</span>
+              <span class="btn-label-mobile">Scan</span>
+            </button>
+
+            <button class="mu-btn mu-btn-outline btn-action-sync" mu-click="methods.trigger2bUpload" title="Sync GSTR-2B Statement">
+              <i class="ph-bold ph-file-arrow-up"></i>
+              <span class="btn-label-desktop">Sync 2B Portal</span>
+              <span class="btn-label-mobile">Sync</span>
+            </button>
+
+            <button class="mu-btn mu-btn-danger btn-action-pdf" mu-click="methods.exportPdf" title="Download Official Section 16(2)(aa) PDF Workpaper" style="background: #dc2626; color: #fff; border-color: #dc2626;">
+              <i class="ph-bold ph-file-pdf"></i>
+              <span class="btn-label-desktop">PDF Report</span>
+              <span class="btn-label-mobile">PDF</span>
+            </button>
+
+            <button class="mu-btn mu-btn-outline btn-action-export" mu-click="methods.exportWorkpaper" title="Export CA Workpaper CSV">
+              <i class="ph-bold ph-download-simple"></i>
+              <span class="btn-label-desktop">Export CSV</span>
+              <span class="btn-label-mobile">CSV</span>
+            </button>
+
+            <button class="mu-btn mu-btn-outline btn-action-email-client" mu-click="methods.handleEmailClientWorkpaper" title="Email Official Section 16(2)(aa) PDF Workpaper to Client Accounts">
+              <i class="ph-bold ph-envelope text-teal"></i>
+              <span class="btn-label-desktop">Email Client</span>
+              <span class="btn-label-mobile">Email</span>
+            </button>
+
+            <button class="mu-btn mu-btn-outline btn-action-signout" mu-click="methods.handleSignOut" title="Sign Out from CA Station">
+              <i class="ph-bold ph-sign-out text-rose"></i>
+              <span class="btn-label-desktop">Sign Out</span>
+              <span class="btn-label-mobile">Exit</span>
+            </button>
+          </div>
+
+        </div>
+      </header>
 
     <!-- Main Workspace Container -->
     <div class="workspace-wrapper">
@@ -1484,6 +1986,9 @@ setTimeout(() => {
             </button>
             <button class="mu-btn mu-btn-sm btn-batch-wa" mu-click="methods.dispatchAllDeficiencyNotices" title="Batch dispatch Section 16(2)(aa) deficiency notices to all defaulting vendors">
               <i class="ph-bold ph-whatsapp-logo"></i> Dispatch Notices
+            </button>
+            <button class="mu-btn mu-btn-sm btn-email-client" mu-click="methods.handleEmailClientWorkpaper" title="Email Official Section 16(2)(aa) PDF Workpaper to Client Accounts">
+              <i class="ph-bold ph-envelope"></i> Email Workpaper
             </button>
           </div>
         </div>
@@ -1768,6 +2273,10 @@ setTimeout(() => {
         <i class="ph-bold ph-star"></i>
         <span>Reviews</span>
       </button>
+      <button class="mobile-nav-item mobile-nav-signout" mu-click="methods.handleSignOut" title="Sign Out of CA Station">
+        <i class="ph-bold ph-sign-out"></i>
+        <span>Sign Out</span>
+      </button>
     </nav>
 
     <!-- CAMERA OCR SCANNER MODAL (PaddleOCR Neural Engine) -->
@@ -1813,97 +2322,6 @@ setTimeout(() => {
             <span mu-if="state.isScanning">Extracting Bounding Boxes (PaddleOCR)...</span>
             <span mu-if="!state.isScanning">Capture &amp; Run Local OCR</span>
           </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- CA FIRM AUTHENTICATION & GOOGLE LOGIN MODAL -->
-    <div class="scanner-modal-backdrop" mu-if="state.isAuthModalOpen">
-      <div class="auth-modal-box">
-        <div class="scanner-modal-header">
-          <div class="scanner-title-group">
-            <i class="ph-bold ph-shield-check text-teal"></i>
-            <div>
-              <h3>CA Station Authentication</h3>
-              <p class="text-muted">Zero Cloud Egress • DPDP Act 2023 Certified</p>
-            </div>
-          </div>
-          <button class="scanner-btn-close" mu-click="methods.closeAuthModal">
-            <i class="ph-bold ph-x"></i>
-          </button>
-        </div>
-
-        <div class="auth-modal-content">
-          <!-- One-Click Google Login with Official Multi-Color Google G SVG -->
-          <button class="google-auth-btn" mu-click="methods.handleGoogleLogin">
-            <svg width="20" height="20" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"></path>
-            </svg>
-            <span>Continue with Google Workspace</span>
-          </button>
-
-          <div class="auth-divider">
-            <span>or authenticate with CA Firm credentials</span>
-          </div>
-
-          <div class="auth-tabs-toggle">
-            <button class="${methods.getAuthTabClass('login')}" mu-click="methods.setAuthLoginMode">
-              Sign In
-            </button>
-            <button class="${methods.getAuthTabClass('register')}" mu-click="methods.setAuthRegisterMode">
-              Register CA Firm
-            </button>
-          </div>
-
-          <div class="auth-form-fields" mu-if="state.authMode === 'login'">
-            <div class="form-group">
-              <label>ICAI Firm Registration Number (FRN)</label>
-              <input type="text" id="auth-login-frn" class="auth-input font-mono" value="014529N" placeholder="e.g. 014529N">
-            </div>
-            <div class="form-group">
-              <label>Partner Email / Username</label>
-              <input type="email" id="auth-login-email" class="auth-input" value="sharma.ca@firm.in" placeholder="ca.partner@firm.in">
-            </div>
-            <div class="form-group">
-              <label>Master Passcode</label>
-              <input type="password" id="auth-login-password" class="auth-input" value="DefaultPass2026!" placeholder="Password">
-            </div>
-            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleManualAuth">
-              <i class="ph-bold ph-lock-key"></i>
-              <span>Access CA Audit Terminal</span>
-            </button>
-          </div>
-
-          <div class="auth-form-fields" mu-if="state.authMode === 'register'">
-            <div class="form-group">
-              <label>CA Firm Legal Name</label>
-              <input type="text" id="auth-reg-firm" class="auth-input" value="" placeholder="e.g. Singhal &amp; Associates">
-            </div>
-            <div class="form-group">
-              <label>ICAI FRN</label>
-              <input type="text" id="auth-reg-frn" class="auth-input font-mono" value="" placeholder="e.g. 008765N">
-            </div>
-            <div class="form-group">
-              <label>Managing Partner Name</label>
-              <input type="text" id="auth-reg-partner" class="auth-input" value="" placeholder="e.g. CA Sanjay Singhal, FCA">
-            </div>
-            <div class="form-group">
-              <label>Official Email</label>
-              <input type="email" id="auth-reg-email" class="auth-input" value="" placeholder="sanjay@singhalassociates.in">
-            </div>
-            <div class="form-group">
-              <label>Set Station Passcode</label>
-              <input type="password" id="auth-reg-password" class="auth-input" value="Pass@2026!" placeholder="Passcode">
-            </div>
-            <button class="mu-btn mu-btn-primary w-full btn-auth-submit" mu-click="methods.handleRegisterAuth">
-              <i class="ph-bold ph-buildings"></i>
-              <span>Register Firm Station (Start Firm Pro)</span>
-            </button>
-          </div>
-
         </div>
       </div>
     </div>
@@ -1959,7 +2377,7 @@ setTimeout(() => {
       </div>
     </div>
 
-    <!-- Minimal Clean Status Bar (Desktop Only - Bulky 4-Column Block Removed) -->
+    <!-- Minimal Clean Status Bar (Desktop Only) -->
     <footer class="enterprise-desktop-footer">
       <div class="footer-inner">
         <div class="footer-bottom-bar">
@@ -1969,9 +2387,492 @@ setTimeout(() => {
       </div>
     </footer>
 
+    </div> <!-- Close ca-dashboard-viewport -->
+
+    <!-- MODERN ENTERPRISE CA STATION LOADER OVERLAY -->
+    <div class="modern-ca-loader-overlay" style="display: ${state.isLoading ? 'flex' : 'none'};">
+      <div class="modern-loader-modal">
+        <div class="loader-radar-wrapper">
+          <div class="radar-outer-ring"></div>
+          <div class="radar-pulse-ring"></div>
+          <div class="radar-center-shield">
+            <svg width="44" height="44" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#0284c7" stroke-width="3" stroke-linejoin="round"></path>
+              <circle cx="60" cy="58" r="16" stroke="#f59e0b" stroke-width="3" stroke-dasharray="4 4" class="radar-spinning-circle"></circle>
+              <circle cx="60" cy="58" r="6" fill="#10b981"></circle>
+              <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
+            </svg>
+          </div>
+        </div>
+        <div class="loader-text-group">
+          <h3 class="loader-title">${state.loadingTitle || 'Processing...'}</h3>
+          <p class="loader-subtitle">${state.loadingSubtitle || 'Please wait while CA Station synchronizes...'}</p>
+        </div>
+        <div class="loader-progress-track">
+          <div class="loader-progress-bar"></div>
+        </div>
+        <div class="loader-statutory-footnote">
+          <span><i class="ph-bold ph-shield-check text-teal"></i> Zero Cloud Egress</span>
+          <span class="footnote-dot">•</span>
+          <span><i class="ph-bold ph-lock-key text-amber"></i> DPDP Act 2023</span>
+          <span class="footnote-dot">•</span>
+          <span><i class="ph-bold ph-lightning text-cyan"></i> Edge Sync</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODERN FLOATING TOAST NOTIFICATION -->
+    <div class="modern-floating-toast toast-${state.toastType || 'info'}" style="display: ${state.isToastVisible ? 'flex' : 'none'};">
+      <div class="toast-icon-circle">
+        <i class="ph-bold ${state.toastType === 'success' ? 'ph-check-circle' : (state.toastType === 'error' ? 'ph-warning-octagon' : 'ph-info')}"></i>
+      </div>
+      <div class="toast-body-text">${state.toastMessage}</div>
+      <button type="button" class="toast-close-btn" mu-click="methods.hideToast">&times;</button>
+    </div>
+
   </div>
 </mu-template>
 <style>
+/* ==========================================================================
+   CA AUTHENTICATION & REGISTRATION PORTAL (ZERO CLOUD EGRESS • DPDP ACT 2023)
+   ========================================================================== */
+.ca-auth-portal-viewport {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+  background: radial-gradient(circle at 50% 15%, #0f172a 0%, #090d16 100%);
+  box-sizing: border-box;
+}
+
+.auth-station-hero-card {
+  width: 100%;
+  max-width: 580px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  border: 1px solid #e2e8f0;
+  padding: 2.25rem;
+  box-sizing: border-box;
+}
+
+.auth-portal-header {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.auth-logo-badge {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.35rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.auth-portal-titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-portal-title {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.auth-portal-title .badge-ai {
+  background: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+}
+
+.auth-portal-subtitle {
+  margin: 0.3rem 0 0 0;
+  font-size: 0.825rem;
+  color: #64748b;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.statutory-cert-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+  padding: 0.65rem 0.85rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.cert-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #ffffff;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+}
+
+.auth-tabs-pill-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.3rem;
+  margin-bottom: 1.5rem;
+}
+
+.auth-tab-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.4rem;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.auth-tab-pill:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.auth-tab-pill.active {
+  background: #ffffff;
+  color: #0f766e;
+  font-weight: 700;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.auth-alert-box {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.825rem;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+  line-height: 1.4;
+}
+
+.auth-alert-box.alert-info {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+}
+
+.auth-alert-box.alert-success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.auth-alert-box.alert-danger {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.auth-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.form-group label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.label-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.btn-text-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0284c7;
+  cursor: pointer;
+}
+.btn-text-link:hover {
+  text-decoration: underline;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 0.7rem 0.95rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-input:focus {
+  outline: none;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.remember-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.2rem 0;
+}
+
+.remember-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.remember-label input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #0f766e;
+  cursor: pointer;
+}
+
+.btn-auth-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.25rem;
+  font-size: 0.925rem;
+  font-weight: 700;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 6px -1px rgba(15, 118, 110, 0.25);
+  transition: all 0.15s ease;
+}
+
+.btn-auth-action:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 12px -2px rgba(15, 118, 110, 0.35);
+}
+
+.btn-auth-action:active {
+  transform: translateY(0);
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 0.4rem 0;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.auth-divider span {
+  padding: 0 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
+.fast-access-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.btn-google-sso {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.btn-google-sso:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.btn-demo-quick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #92400e;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.btn-demo-quick:hover {
+  background: #fde68a;
+}
+
+.mobile-input-group {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.mobile-input-group:focus-within {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+}
+
+.mobile-prefix {
+  padding: 0.7rem 0.85rem;
+  background: #f1f5f9;
+  border-right: 1px solid #cbd5e1;
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: #475569;
+}
+
+.mobile-input-group .auth-input {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  flex: 1;
+}
+
+.mobile-input-group .btn-send-otp {
+  margin-right: 0.4rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.otp-box-input {
+  letter-spacing: 0.35em;
+  font-size: 1.3rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.otp-hint-badge {
+  font-size: 0.7rem;
+  color: #0f766e;
+  font-weight: 600;
+  background: #ecfdf5;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+
+.otp-quick-fill {
+  margin-top: 0.25rem;
+}
+
+.form-grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.auth-footer-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+/* Sign Out button styling */
+.btn-action-signout {
+  border-color: #fecdd3 !important;
+  color: #e11d48 !important;
+  background: #fff1f2 !important;
+}
+.btn-action-signout:hover {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
 /* CA Interactive Control Toolbar */
 .recon-action-toolbar {
   display: flex;
@@ -3836,6 +4737,47 @@ table.mu-grid tbody td {
     max-width: 95vw !important;
     margin: 0 0.5rem !important;
   }
+
+  /* Auth Portal Mobile Adjustments */
+  .ca-auth-portal-viewport {
+    padding: 1.25rem 0.75rem !important;
+    align-items: flex-start !important;
+  }
+  .auth-station-hero-card {
+    padding: 1.25rem 1rem !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3) !important;
+  }
+  .auth-portal-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+  }
+  .auth-portal-title {
+    font-size: 1.35rem !important;
+  }
+  .auth-tabs-pill-nav {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.4rem !important;
+  }
+  .auth-tab-pill {
+    padding: 0.55rem 0.3rem !important;
+    font-size: 0.72rem !important;
+  }
+  .statutory-cert-strip {
+    display: none !important;
+  }
+  .form-grid-2col {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+  .mobile-input-group .auth-input {
+    min-width: 0 !important;
+  }
+  .mobile-input-group .btn-send-otp {
+    padding: 0.35rem 0.5rem !important;
+    font-size: 0.75rem !important;
+  }
   
   /* Show Mobile Bottom Navigation */
   .mobile-bottom-tabs-bar {
@@ -3875,5 +4817,279 @@ table.mu-grid tbody td {
     color: #0f766e !important;
     transform: scale(1.1);
   }
+  .mobile-nav-signout {
+    color: #e11d48 !important;
+  }
+  .mobile-nav-signout i {
+    color: #e11d48 !important;
+  }
+  .mobile-nav-signout:focus, .mobile-nav-signout:active {
+    color: #9f1239 !important;
+  }
+}
+
+/* ==========================================================================
+   MODERN ENTERPRISE CA STATION LOADER & NOTIFICATIONS
+   ========================================================================== */
+.modern-ca-loader-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(8, 14, 26, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  animation: fadeInLoaderOverlay 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeInLoaderOverlay {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modern-loader-modal {
+  position: relative;
+  background: #0d1527;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 20px;
+  padding: 2.25rem 2rem 1.75rem 2rem;
+  width: 90%;
+  max-width: 440px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.8),
+              0 0 50px rgba(2, 132, 199, 0.22),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: scaleUpLoaderModal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes scaleUpLoaderModal {
+  from {
+    transform: scale(0.92) translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.loader-radar-wrapper {
+  position: relative;
+  width: 90px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-outer-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(56, 189, 248, 0.35);
+  animation: spinOuterRing 10s linear infinite;
+}
+
+@keyframes spinOuterRing {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.radar-pulse-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 185, 129, 0.4);
+  animation: pulseRadarRing 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+@keyframes pulseRadarRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.radar-center-shield {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 14px rgba(2, 132, 199, 0.5));
+}
+
+.radar-spinning-circle {
+  transform-origin: 60px 58px;
+  animation: spinDashCircle 2.5s linear infinite;
+}
+
+@keyframes spinDashCircle {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.loader-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.loader-title {
+  color: #f8fafc;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.loader-subtitle {
+  color: #94a3b8;
+  font-size: 0.825rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.loader-progress-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(30, 41, 59, 0.9);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.loader-progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0284c7, #10b981, #38bdf8);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  animation: slideProgressBar 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes slideProgressBar {
+  0% {
+    left: -40%;
+    width: 35%;
+  }
+  50% {
+    width: 65%;
+  }
+  100% {
+    left: 100%;
+    width: 35%;
+  }
+}
+
+.loader-statutory-footnote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 500;
+  margin-top: -0.25rem;
+}
+
+.loader-statutory-footnote .footnote-dot {
+  opacity: 0.4;
+}
+
+/* ==========================================================================
+   MODERN FLOATING TOAST NOTIFICATION
+   ========================================================================== */
+.modern-floating-toast {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 1000000;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  border-radius: 12px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(0, 0, 0, 0.2);
+  color: #f8fafc;
+  animation: toastSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  max-width: 420px;
+}
+
+@keyframes toastSlideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.modern-floating-toast.toast-success {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: linear-gradient(135deg, #091e1d 0%, #0c1c2e 100%);
+}
+
+.modern-floating-toast.toast-error {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: linear-gradient(135deg, #2a0e14 0%, #151121 100%);
+}
+
+.modern-floating-toast.toast-info {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(135deg, #0b1a2b 0%, #0d1526 100%);
+}
+
+.toast-icon-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.toast-success .toast-icon-circle { color: #10b981; }
+.toast-error .toast-icon-circle { color: #f43f5e; }
+.toast-info .toast-icon-circle { color: #38bdf8; }
+
+.toast-body-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #f1f5f9;
+  flex: 1;
+}
+
+.toast-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.25rem;
+  transition: color 0.15s ease;
+}
+
+.toast-close-btn:hover {
+  color: #ffffff;
 }
 </style>

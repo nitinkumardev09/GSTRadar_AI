@@ -22,6 +22,9 @@ export class ApiClient {
     if (typeof localStorage !== 'undefined') {
       this.token = localStorage.getItem('gstradar_auth_token');
     }
+    if (!this.token && typeof sessionStorage !== 'undefined') {
+      this.token = sessionStorage.getItem('gstradar_auth_token');
+    }
   }
 
   public setBaseUrl(url: string): void {
@@ -32,19 +35,44 @@ export class ApiClient {
     return this.baseUrl;
   }
 
-  public setToken(token: string | null): void {
+  public setToken(token: string | null, remember = true): void {
     this.token = token;
-    if (typeof localStorage !== 'undefined') {
-      if (token) {
+    if (token) {
+      if (remember && typeof localStorage !== 'undefined') {
         localStorage.setItem('gstradar_auth_token', token);
-      } else {
+      } else if (!remember && typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('gstradar_auth_token', token);
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('gstradar_auth_token');
+        }
+      }
+    } else {
+      if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('gstradar_auth_token');
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('gstradar_auth_token');
       }
     }
   }
 
   public getToken(): string | null {
-    return this.token;
+    if (this.token) return this.token;
+    if (typeof localStorage !== 'undefined') {
+      const t = localStorage.getItem('gstradar_auth_token');
+      if (t) {
+        this.token = t;
+        return t;
+      }
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      const t = sessionStorage.getItem('gstradar_auth_token');
+      if (t) {
+        this.token = t;
+        return t;
+      }
+    }
+    return null;
   }
 
   /**

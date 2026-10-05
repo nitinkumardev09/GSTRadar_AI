@@ -46,6 +46,10 @@ builder.Services.AddScoped<IWhatsAppService, WhatsAppService>();
 builder.Services.AddScoped<IGstr2bParserService, Gstr2bParserService>();
 builder.Services.AddScoped<IPurchaseRegisterParserService, PurchaseRegisterParserService>();
 builder.Services.AddScoped<IRazorpayPaymentService, RazorpayPaymentService>();
+builder.Services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
+builder.Services.AddSingleton<IOtpService, OtpService>();
+builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // Enable CORS for universal MulanJS frontend (Web PWA, local dev, Capacitor origins)
 builder.Services.AddCors(options =>
