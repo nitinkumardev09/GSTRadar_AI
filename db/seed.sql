@@ -146,7 +146,7 @@ VALUES
     'R. Gupta & Co. (FRN: 009821N)',
     'New Delhi',
     5,
-    'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing.',
+    'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click statutory defect notice PDF recovered 90% of missing invoices before GSTR-3B filing.',
     '2026-10-02 10:00:00+05:30'
 ),
 (

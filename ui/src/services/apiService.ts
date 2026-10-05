@@ -28,7 +28,8 @@ export interface ReconResponse {
   status: 'MATCHED' | 'NOT_IN_2B' | 'RATE_MISMATCH' | 'VALUE_VARIANCE';
   blockedItc: number;
   notes: string;
-  whatsappUrl: string;
+  noticeAvailable?: boolean;
+  noticeText?: string;
 }
 
 export interface ReviewItem {
@@ -295,6 +296,18 @@ export class ApiService {
         blockedItc: 0,
         label: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
         badgeColor: '#10b981'
+      },
+      {
+        id: 'c3333333-3333-3333-3333-333333333333',
+        tradeName: 'Radhika Sarees & Textiles',
+        legalName: 'Radhika Sarees Private Limited',
+        gstin: '08BBBCP4112K1Z9',
+        pan: 'BBBCP4112K',
+        status: 'ACTION_REQUIRED',
+        pendingDiscrepancies: 1,
+        blockedItc: 4250,
+        label: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
+        badgeColor: '#f59e0b'
       }
     ];
   }
@@ -383,7 +396,10 @@ export class ApiService {
       notes: isMissing 
         ? 'Invoice missing in GSTR-2B. Complete ITC blocked under Section 16(2)(aa).' 
         : (status === 'MATCHED' ? 'Reconciled within tolerance.' : `Variance of ₹${blocked.toFixed(2)} blocked.`),
-      whatsappUrl: ApiService.createWhatsAppNoticeUrl(payload.vendorPhone, payload.vendorName, payload.invoiceNumber, blocked)
+      noticeAvailable: blocked > 0,
+      noticeText: blocked > 0 
+        ? `Statutory defect notice prepared for ${payload.vendorName} (Inv #${payload.invoiceNumber}) under Section 16(2)(aa) & Rule 36(4).` 
+        : ''
     };
   }
 
@@ -446,16 +462,6 @@ export class ApiService {
   static async dispatchAllNotices(clientId?: string): Promise<any> {
     const query = clientId ? `?clientId=${clientId}` : '';
     return await apiClient.post(`/recon/dispatch-all-notices${query}`, {});
-  }
-
-  /**
-   * Generate 1-tap WhatsApp deficiency recovery URL
-   */
-  static createWhatsAppNoticeUrl(phone: string, vendorName: string, invoiceNo: string, blockedItc: number, firmName = 'Sharma & Associates (CA)'): string {
-    const cleanPhone = (phone || '').replace(/[^0-9]/g, '');
-    const formattedPhone = cleanPhone.startsWith('91') ? cleanPhone : `91${cleanPhone}`;
-    const text = `Namaste ${vendorName},\n\nYeh statutory compliance notice ${firmName} ki taraf se hai under Section 16(2)(aa) CGST Act.\n\nAapka Invoice #${invoiceNo} monthly GSTR-2B statement me show nahi ho raha hai, jiski wajah se humara ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki penalty aur payment hold se bacha ja sake.\n\nDhanyawad.`;
-    return `https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`;
   }
 
   /**

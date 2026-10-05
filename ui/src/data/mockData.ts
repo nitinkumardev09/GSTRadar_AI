@@ -156,7 +156,7 @@ export const mockDb = {
       action: "NOTICE_DISPATCHED",
       user: "Senior Partner (Sharma)",
       client: "Radhika Sarees",
-      details: "WhatsApp automated deficiency notice dispatched to Surat Yarns (+919777788888)."
+      details: "Printable statutory deficiency notice PDF generated for Surat Yarns under Section 16(2)(aa)."
     }
   ]
 };

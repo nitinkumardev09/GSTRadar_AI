@@ -5,16 +5,245 @@ import { MuGrid } from '@mulanui/mulanui';
 import { ApiService } from '../services/apiService';
 import { PaymentService } from '../services/paymentService';
 import { triggerCameraScan } from '../services/cameraService';
+import { NoticePdfService } from '../components/NoticePdfService';
+import { ReconGridModule } from '../components/ReconGridModule';
+import { ClientsManagerModule } from '../components/ClientsManagerModule';
+import { AuditTrailModule } from '../components/AuditTrailModule';
+import { GstRulesModule } from '../components/GstRulesModule';
+import { SubscriptionPlansModule } from '../components/SubscriptionPlansModule';
+import { PeerReviewsModule } from '../components/PeerReviewsModule';
 
 const initialDb = mockDb;
-const firstClient = initialDb.clients[0];
+
+const clientDataMap = {
+  'c1111111-1111-1111-1111-111111111111': {
+    client: {
+      id: 'c1111111-1111-1111-1111-111111111111',
+      tradeName: 'Rajesh Trading Co.',
+      legalName: 'Rajesh Trading Private Limited',
+      gstin: '07AAAAA0000A1Z5',
+      pan: 'AAAAA0000A',
+      status: 'ACTION_REQUIRED',
+      blockedItc: 49500
+    },
+    auditSummary: {
+      clientTitle: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
+      auditPeriod: 'September 2026',
+      generatedDate: '2026-10-04 | DPDP Act Certified',
+      totalItcAudited: '₹1,23,300.00',
+      totalBlockedItc: '₹49,500.00',
+      eligibleItc: '₹73,800.00',
+      complianceRate: '59.8%'
+    },
+    invoices: [
+      {
+        id: 'inv-101',
+        vendorName: 'Apex Industrial Steels',
+        vendorGstin: '07AAACA1234F1Z8',
+        vendorPhone: '+919876543210',
+        invoiceNumber: 'INV 2024 884',
+        invoiceDate: '18-Sep-2026',
+        taxableValue: 245000,
+        booksTax: 44100.00,
+        portalTax: '0.00 (Missing)',
+        status: 'NOT_IN_2B',
+        blockedItc: 44100.00,
+        notes: 'Vendor did not file GSTR-1 for Sep 2026. Complete ITC blocked under Section 16(2)(aa).'
+      },
+      {
+        id: 'inv-102',
+        vendorName: 'Shree Balaji Logistics',
+        vendorGstin: '06BBBCL5678K1Z2',
+        vendorPhone: '+919812345678',
+        invoiceNumber: 'SBL/9921',
+        invoiceDate: '20-Sep-2026',
+        taxableValue: 180000,
+        booksTax: 21600.00,
+        portalTax: '16,200.00',
+        status: 'RATE_MISMATCH',
+        blockedItc: 5400.00,
+        notes: 'Variance detected: Books calculate ₹21,600 vs Portal ₹16,200. ₹5,400 blocked.'
+      },
+      {
+        id: 'inv-103',
+        vendorName: 'Kaveri Polymers Ltd',
+        vendorGstin: '08CCCCM9012N1Z4',
+        vendorPhone: '+919988776655',
+        invoiceNumber: 'KPL/OCT/014',
+        invoiceDate: '22-Sep-2026',
+        taxableValue: 320000,
+        booksTax: 57600.00,
+        portalTax: '57,600.00',
+        status: 'MATCHED',
+        blockedItc: 0.00,
+        notes: 'GSTR-2B exact match verified. Eligible for full ITC claim.'
+      }
+    ]
+  },
+  'c2222222-2222-2222-2222-222222222222': {
+    client: {
+      id: 'c2222222-2222-2222-2222-222222222222',
+      tradeName: 'Gupta Hardware & Plywood',
+      legalName: 'Gupta Plywood Private Limited',
+      gstin: '07AAACG9281M1ZR',
+      pan: 'AAACG9281M',
+      status: 'COMPLIANT',
+      blockedItc: 0
+    },
+    auditSummary: {
+      clientTitle: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
+      auditPeriod: 'September 2026',
+      generatedDate: '2026-10-04 | DPDP Act Certified',
+      totalItcAudited: '₹98,400.00',
+      totalBlockedItc: '₹0.00',
+      eligibleItc: '₹98,400.00',
+      complianceRate: '100.0%'
+    },
+    invoices: [
+      {
+        id: 'inv-201',
+        vendorName: 'Apex Paints & Chemicals',
+        vendorGstin: '07AAAPA9988C1Z1',
+        vendorPhone: '+919988776655',
+        invoiceNumber: 'AP-1102',
+        invoiceDate: '12-Sep-2026',
+        taxableValue: 112000,
+        booksTax: 20160.00,
+        portalTax: '20,160.00',
+        status: 'MATCHED',
+        blockedItc: 0.00,
+        notes: 'GSTR-2B exact reconciliation verified. Full ITC eligible.'
+      },
+      {
+        id: 'inv-202',
+        vendorName: 'Shree Krishna Electricals',
+        vendorGstin: '07AAASK1122D1Z3',
+        vendorPhone: '+919123456789',
+        invoiceNumber: 'SKE-209',
+        invoiceDate: '15-Sep-2026',
+        taxableValue: 245000,
+        booksTax: 44100.00,
+        portalTax: '44,100.00',
+        status: 'MATCHED',
+        blockedItc: 0.00,
+        notes: 'Auto-reconciled with verified E-Way bill.'
+      },
+      {
+        id: 'inv-203',
+        vendorName: 'National Timber Mart',
+        vendorGstin: '07AAANT4455E1Z7',
+        vendorPhone: '+919876543219',
+        invoiceNumber: 'NTM-883',
+        invoiceDate: '24-Sep-2026',
+        taxableValue: 190000,
+        booksTax: 34140.00,
+        portalTax: '34,140.00',
+        status: 'MATCHED',
+        blockedItc: 0.00,
+        notes: 'GSTR-2B matching complete. 100% compliant.'
+      }
+    ]
+  },
+  'c3333333-3333-3333-3333-333333333333': {
+    client: {
+      id: 'c3333333-3333-3333-3333-333333333333',
+      tradeName: 'Radhika Sarees & Textiles',
+      legalName: 'Radhika Sarees Private Limited',
+      gstin: '08BBBCP4112K1Z9',
+      pan: 'BBBCP4112K',
+      status: 'ACTION_REQUIRED',
+      blockedItc: 4250
+    },
+    auditSummary: {
+      clientTitle: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
+      auditPeriod: 'September 2026',
+      generatedDate: '2026-10-04 | DPDP Act Certified',
+      totalItcAudited: '₹25,500.00',
+      totalBlockedItc: '₹4,250.00',
+      eligibleItc: '₹21,250.00',
+      complianceRate: '83.3%'
+    },
+    invoices: [
+      {
+        id: 'inv-301',
+        vendorName: 'Surat Yarns & Dyes',
+        vendorGstin: '24AAACS9988F1Z5',
+        vendorPhone: '+919777788888',
+        invoiceNumber: 'SYD-882',
+        invoiceDate: '10-Sep-2026',
+        taxableValue: 85000,
+        booksTax: 4250.00,
+        portalTax: '0.00 (Missing)',
+        status: 'NOT_IN_2B',
+        blockedItc: 4250.00,
+        notes: 'Vendor return pending for Q2. ITC blocked under Section 16(2)(aa).'
+      },
+      {
+        id: 'inv-302',
+        vendorName: 'Metro Packaging Corporation',
+        vendorGstin: '08AAACM4433G1Z9',
+        vendorPhone: '+919444455555',
+        invoiceNumber: 'MPC-19',
+        invoiceDate: '19-Sep-2026',
+        taxableValue: 118055,
+        booksTax: 21250.00,
+        portalTax: '21,250.00',
+        status: 'MATCHED',
+        blockedItc: 0.00,
+        notes: 'Fully verified against GSTR-2B filing. Ready for claim.'
+      }
+    ]
+  }
+};
+
+const initialClients = [
+  {
+    id: 'c1111111-1111-1111-1111-111111111111',
+    name: 'Rajesh Trading Co.',
+    tradeName: 'Rajesh Trading Co.',
+    legalName: 'Rajesh Trading Private Limited',
+    gstin: '07AAAAA0000A1Z5',
+    contactPerson: 'Rajesh Gupta',
+    phone: '+919876543210',
+    filingFrequency: 'Monthly (GSTR-1 & 3B)',
+    portalSyncStatus: 'Action Required',
+    status: 'ACTION_REQUIRED',
+    blockedItc: 49500
+  },
+  {
+    id: 'c2222222-2222-2222-2222-222222222222',
+    name: 'Gupta Hardware & Plywood',
+    tradeName: 'Gupta Hardware & Plywood',
+    legalName: 'Gupta Plywood Private Limited',
+    gstin: '07AAACG9281M1ZR',
+    contactPerson: 'Pawan Gupta',
+    phone: '+919812345678',
+    filingFrequency: 'Monthly (GSTR-1 & 3B)',
+    portalSyncStatus: '100% Compliant',
+    status: 'COMPLIANT',
+    blockedItc: 0
+  },
+  {
+    id: 'c3333333-3333-3333-3333-333333333333',
+    name: 'Radhika Sarees & Textiles',
+    tradeName: 'Radhika Sarees & Textiles',
+    legalName: 'Radhika Sarees Private Limited',
+    gstin: '08BBBCP4112K1Z9',
+    contactPerson: 'Manish Chhabra',
+    phone: '+919777788888',
+    filingFrequency: 'Quarterly (QRMP)',
+    portalSyncStatus: 'Action Required',
+    status: 'ACTION_REQUIRED',
+    blockedItc: 4250
+  }
+];
 
 state = muState({
   firm: initialDb.firm,
-  clients: initialDb.clients,
+  clients: initialClients,
   auditLogs: initialDb.auditLogs,
   currentClientId: 'c1111111-1111-1111-1111-111111111111',
-  currentClient: firstClient,
+  currentClient: initialClients[0],
   
   // MulanUI Client Dropdown State
   clientDropdownItems: [
@@ -41,6 +270,18 @@ state = muState({
       blockedItc: 0,
       label: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
       badgeColor: '#10b981'
+    },
+    {
+      id: 'c3333333-3333-3333-3333-333333333333',
+      tradeName: 'Radhika Sarees & Textiles',
+      legalName: 'Radhika Sarees Private Limited',
+      gstin: '08BBBCP4112K1Z9',
+      pan: 'BBBCP4112K',
+      status: 'ACTION_REQUIRED',
+      pendingDiscrepancies: 1,
+      blockedItc: 4250,
+      label: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
+      badgeColor: '#f59e0b'
     }
   ],
   isClientDropdownOpen: false,
@@ -155,7 +396,7 @@ state = muState({
       city: 'New Delhi',
       rating: 5,
       date: '02-Oct-2026',
-      comment: 'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing.'
+      comment: 'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click statutory defect notice PDF recovered 90% of missing invoices before GSTR-3B filing.'
     },
     {
       id: 'rev-2',
@@ -336,6 +577,23 @@ methods = {
     state.isAuthModalOpen = false;
     methods.setAuthAlert(successToast, 'success');
     methods.showToast(successToast, 'success');
+
+    // Strict Viewport State Enforcement
+    if (typeof document !== 'undefined') {
+      const rootEl = document.getElementById('enterprise-app-root');
+      const authEl = document.getElementById('ca-auth-portal-viewport');
+      const dashEl = document.getElementById('ca-dashboard-viewport');
+      if (rootEl) {
+        rootEl.classList.remove('is-anonymous');
+        rootEl.classList.add('is-authenticated');
+      }
+      if (authEl) {
+        authEl.style.setProperty('display', 'none', 'important');
+      }
+      if (dashEl) {
+        dashEl.style.setProperty('display', 'flex', 'important');
+      }
+    }
 
     // Trigger reconciliation grid & client dropdown load for this authenticated CA
     setTimeout(() => {
@@ -552,6 +810,24 @@ methods = {
       state.authTab = 'login';
       state.authOtpSent = false;
       state.forgotOtpSent = false;
+      
+      // Strict Viewport State Enforcement
+      if (typeof document !== 'undefined') {
+        const rootEl = document.getElementById('enterprise-app-root');
+        const authEl = document.getElementById('ca-auth-portal-viewport');
+        const dashEl = document.getElementById('ca-dashboard-viewport');
+        if (rootEl) {
+          rootEl.classList.remove('is-authenticated');
+          rootEl.classList.add('is-anonymous');
+        }
+        if (authEl) {
+          authEl.style.setProperty('display', 'flex', 'important');
+        }
+        if (dashEl) {
+          dashEl.style.setProperty('display', 'none', 'important');
+        }
+      }
+
       methods.setAuthAlert('Signed out successfully from CA Station. Terminal session locked.', 'info');
       methods.showToast('Signed out of CA Station.', 'info');
     } finally {
@@ -728,6 +1004,20 @@ methods = {
     return 'mobile-nav-item';
   },
 
+  getSidebarClass(tab) {
+    if (state.activeTab === tab) {
+      return 'ca-sidebar-link active';
+    }
+    return 'ca-sidebar-link';
+  },
+
+  getMobileDiscrepancyDisplay() {
+    if (state.activeTab === 'reconciliation') {
+      return 'block';
+    }
+    return 'none';
+  },
+
   getAuthTabClass(mode) {
     if (state.authMode === mode) {
       return 'auth-tab-choice active';
@@ -816,25 +1106,98 @@ methods = {
     }
   },
 
-  dispatchWhatsApp(vendorName, invoiceNumber, blockedItc, phone) {
-    const formattedBlocked = methods.formatINR(blockedItc);
-    const text = encodeURIComponent(
-      'Namaste ' + vendorName + ',\n\nYeh statutory compliance notice Sharma & Associates (Chartered Accountants) ki taraf se hai under Section 16(2)(aa) CGST Act.\n\nAapka Invoice #' + invoiceNumber + ' monthly GSTR-2B statement me show nahi ho raha hai, jiski wajah se humara ₹' + formattedBlocked + ' ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki commercial penalty aur payment hold se bacha ja sake.\n\nDhanyawad.'
-    );
-    window.open('https://wa.me/' + (phone || '').replace(/[^0-9]/g, '') + '?text=' + text, '_blank');
+  getFirmDisplayName() {
+    const raw = state.user?.firmName || state.firm?.firmName || state.firm?.name || 'Sharma & Associates';
+    return raw.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   },
 
-  dispatchEmailNotice(vendorName, invoiceNumber, blockedItc) {
+  getSelectedClientShortTitle() {
     const curr = methods.getSelectedClient() || {};
-    const url = ApiService.createEmailNoticeUrl(
-      'billing@accounts.in',
-      vendorName,
-      invoiceNumber,
-      blockedItc,
-      curr.tradeName || 'Our Client',
-      state.user?.firmName || 'Sharma & Associates (CA)'
-    );
-    window.open(url, '_blank');
+    const raw = curr.tradeName || curr.legalName || 'Rajesh Trading Co.';
+    return raw.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  },
+
+  downloadVendorNoticePdf(vendorName, invoiceNumber, blockedItc, vendorGstin, invoiceDate) {
+    const firm = {
+      firmName: methods.getFirmDisplayName(),
+      frn: state.user?.frn || state.firm?.frn || '014529N',
+      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
+      city: state.firm?.city || 'New Delhi'
+    };
+    const curr = methods.getSelectedClient() || {};
+    const client = {
+      tradeName: curr.tradeName || 'Rajesh Trading Co.',
+      legalName: curr.legalName || 'Rajesh Trading Private Limited',
+      gstin: curr.gstin || '07AAAAA0000A1Z5'
+    };
+    const invRecord = {
+      id: `inv-${invoiceNumber || Date.now()}`,
+      vendorName: vendorName || 'Defaulting Supplier',
+      vendorGstin: vendorGstin || '07AAACA1234F1Z8',
+      invoiceNumber: invoiceNumber || 'INV-001',
+      invoiceDate: invoiceDate || 'Sep 2026',
+      taxableValue: Math.round(((blockedItc || 0) / 0.18) * 100) / 100,
+      booksTax: blockedItc || 0,
+      portalTax: '0.00 (Missing)',
+      status: 'NOT_IN_2B',
+      blockedItc: blockedItc || 0
+    };
+    NoticePdfService.openPrintableNoticePdf(invRecord, firm, client);
+    methods.showToast(`Statutory Notice PDF opened for ${vendorName}`, 'info');
+  },
+
+  downloadAllNoticesPdf() {
+    const firm = {
+      firmName: methods.getFirmDisplayName(),
+      frn: state.user?.frn || state.firm?.frn || '014529N',
+      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
+      city: state.firm?.city || 'New Delhi'
+    };
+    const curr = methods.getSelectedClient() || {};
+    const client = {
+      tradeName: curr.tradeName || 'Rajesh Trading Co.',
+      legalName: curr.legalName || 'Rajesh Trading Private Limited',
+      gstin: curr.gstin || '07AAAAA0000A1Z5'
+    };
+    NoticePdfService.openBatchPrintableNoticePdf(state.invoices, firm, client);
+    methods.showToast('Batch Statutory Notice PDF compiled.', 'info');
+  },
+
+  async emailAllDeficiencyNotices() {
+    const defective = (state.invoices || []).filter(i => (i.blockedItc || 0) > 0);
+    if (!defective || defective.length === 0) {
+      alert('All client invoices are compliant! No deficiency notices to email.');
+      return;
+    }
+    const first = defective[0];
+    methods.dispatchEmailNotice(first.vendorName, first.invoiceNumber, first.blockedItc, first.vendorGstin, first.invoiceDate);
+  },
+
+  dispatchEmailNotice(vendorName, invoiceNumber, blockedItc, vendorGstin, invoiceDate, vendorEmail) {
+    const firm = {
+      firmName: methods.getFirmDisplayName(),
+      frn: state.user?.frn || state.firm?.frn || '014529N',
+      partnerName: state.user?.partnerName || 'CA Nitin Sharma'
+    };
+    const curr = methods.getSelectedClient() || {};
+    const client = {
+      tradeName: curr.tradeName || 'Rajesh Trading Co.',
+      gstin: curr.gstin || '07AAAAA0000A1Z5'
+    };
+    const invRecord = {
+      id: `inv-${invoiceNumber || Date.now()}`,
+      vendorName: vendorName || 'Defaulting Supplier',
+      vendorGstin: vendorGstin || '07AAACA1234F1Z8',
+      invoiceNumber: invoiceNumber || 'INV-001',
+      invoiceDate: invoiceDate || 'Sep 2026',
+      taxableValue: Math.round(((blockedItc || 0) / 0.18) * 100) / 100,
+      booksTax: blockedItc || 0,
+      portalTax: '0.00 (Missing)',
+      status: 'NOT_IN_2B',
+      blockedItc: blockedItc || 0
+    };
+    NoticePdfService.dispatchEmailNotice(invRecord, firm, client, vendorEmail);
+    methods.showToast(`Opening CA email client for ${vendorName}...`, 'info');
   },
 
   async trigger2bUpload() {
@@ -884,23 +1247,7 @@ methods = {
     }
   },
 
-  async dispatchAllDeficiencyNotices() {
-    try {
-      const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
-      const res = await ApiService.dispatchAllNotices(clientId);
-      if (res && res.dispatchedCount > 0) {
-        alert(`Bulk WhatsApp Notice Dispatch!\n\n` +
-              `${res.dispatchedCount} Section 16(2)(aa) deficiency recovery notices generated and marked SENT in PostgreSQL.`);
-        if (res.notices && res.notices.length > 0 && res.notices[0].whatsAppUrl) {
-          window.open(res.notices[0].whatsAppUrl, '_blank');
-        }
-      } else {
-        alert('All client invoices are currently compliant! No pending deficiency notices to dispatch.');
-      }
-    } catch (err) {
-      alert('Batch notice dispatch error: ' + (err?.message || 'Check API connection'));
-    }
-  },
+
 
   toggleClientDropdown() {
     state.isClientDropdownOpen = !state.isClientDropdownOpen;
@@ -1007,10 +1354,28 @@ methods = {
     state.auditSummary.clientTitle = `${curr.tradeName} (${curr.gstin})`;
     methods.renderClientDropdown();
 
+    // Instant DOM synchronization for sidebar, topbar breadcrumb, and mobile chip
+    const nameEl = document.getElementById('sidebar-client-name-display');
+    const gstinEl = document.getElementById('sidebar-client-gstin-display');
+    const selectEl = document.getElementById('sidebar-client-select');
+    if (nameEl) nameEl.textContent = curr.tradeName;
+    if (gstinEl) gstinEl.textContent = curr.gstin;
+    if (selectEl) selectEl.value = clientId;
+
+    const mobileNameEl = document.querySelector('.mobile-client-chip .client-short-name');
+    if (mobileNameEl) mobileNameEl.textContent = curr.tradeName;
+
+    const crumbClientEl = document.querySelector('.crumb-client');
+    if (crumbClientEl) {
+      crumbClientEl.textContent = curr.tradeName;
+      crumbClientEl.title = `${curr.tradeName} (${curr.gstin})`;
+    }
+
+    let loadedInvoices = [];
     try {
       const invs = await ApiService.fetchSampleDiscrepancies(clientId);
       if (invs && invs.length > 0) {
-        state.invoices = invs.map(i => ({
+        loadedInvoices = invs.map(i => ({
           id: i.id,
           vendorName: i.vendorName,
           vendorGstin: i.vendorGstin,
@@ -1024,30 +1389,64 @@ methods = {
           blockedItc: i.blockedItc,
           notes: i.notes
         }));
-
-        const totalTax = state.invoices.reduce((acc, i) => acc + (Number(i.booksTax) || 0), 0);
-        const blocked = state.invoices.reduce((acc, i) => acc + (Number(i.blockedItc) || 0), 0);
-        const eligible = totalTax - blocked;
-        const rate = totalTax > 0 ? ((eligible / totalTax) * 100).toFixed(1) + '%' : '100%';
-
-        state.auditSummary.totalItcAudited = '₹' + methods.formatINR(totalTax);
-        state.auditSummary.totalBlockedItc = '₹' + methods.formatINR(blocked);
-        state.auditSummary.eligibleItc = '₹' + methods.formatINR(eligible);
-        state.auditSummary.complianceRate = rate;
-
-        // Sync blocked total on dropdown item
-        const dropItem = (state.clientDropdownItems || []).find(d => d.id === clientId);
-        if (dropItem) {
-          dropItem.blockedItc = blocked;
-          dropItem.status = blocked === 0 ? 'COMPLIANT' : 'ACTION_REQUIRED';
-          methods.renderClientDropdown();
-        }
       }
-
-      methods.mountReconGrid();
     } catch (err) {
-      console.warn('Switch client error:', err);
+      console.warn('Backend fetch sample discrepancies deferred:', err);
     }
+
+    if (!loadedInvoices.length && clientDataMap[clientId]) {
+      const preset = clientDataMap[clientId];
+      loadedInvoices = preset.invoices;
+      state.auditSummary = { ...preset.auditSummary };
+    } else if (loadedInvoices.length) {
+      const totalTax = loadedInvoices.reduce((acc, i) => acc + (Number(i.booksTax) || 0), 0);
+      const blocked = loadedInvoices.reduce((acc, i) => acc + (Number(i.blockedItc) || 0), 0);
+      const eligible = totalTax - blocked;
+      const rate = totalTax > 0 ? ((eligible / totalTax) * 100).toFixed(1) + '%' : '100.0%';
+
+      state.auditSummary.totalItcAudited = '₹' + methods.formatINR(totalTax);
+      state.auditSummary.totalBlockedItc = '₹' + methods.formatINR(blocked);
+      state.auditSummary.eligibleItc = '₹' + methods.formatINR(eligible);
+      state.auditSummary.complianceRate = rate;
+    }
+
+    state.invoices = loadedInvoices;
+
+    // Direct DOM update for KPI metric cards
+    const kpiTotal = document.getElementById('kpi-total-itc');
+    const kpiBlocked = document.getElementById('kpi-blocked-itc');
+    const kpiEligible = document.getElementById('kpi-eligible-itc');
+    const kpiRate = document.getElementById('kpi-compliance-rate');
+    const kpiProgress = document.getElementById('kpi-progress-fill');
+    const kpiVouchers = document.getElementById('kpi-vouchers-subtext');
+    const kpiDiscrepancies = document.getElementById('kpi-discrepancies-subtext');
+
+    if (kpiTotal) kpiTotal.textContent = state.auditSummary.totalItcAudited;
+    if (kpiBlocked) kpiBlocked.textContent = state.auditSummary.totalBlockedItc;
+    if (kpiEligible) kpiEligible.textContent = state.auditSummary.eligibleItc;
+    if (kpiRate) kpiRate.textContent = state.auditSummary.complianceRate;
+    if (kpiProgress) kpiProgress.style.width = state.auditSummary.complianceRate;
+
+    const defectiveCount = state.invoices.filter(i => (i.blockedItc || 0) > 0).length;
+    if (kpiVouchers) kpiVouchers.textContent = `${state.invoices.length} Purchase Vouchers (Rule 36(4))`;
+    if (kpiDiscrepancies) {
+      kpiDiscrepancies.textContent = defectiveCount > 0 
+        ? `${defectiveCount} Defaulting Vendor${defectiveCount > 1 ? 's' : ''} Missing in 2B` 
+        : '0 Defaulting Vendors • 100% GSTR-2B Match';
+    }
+
+    // Sync blocked total on dropdown item
+    const dropItem = (state.clientDropdownItems || []).find(d => d.id === clientId);
+    if (dropItem) {
+      const blockedSum = state.invoices.reduce((acc, i) => acc + (Number(i.blockedItc) || 0), 0);
+      dropItem.blockedItc = blockedSum;
+      dropItem.status = blockedSum === 0 ? 'COMPLIANT' : 'ACTION_REQUIRED';
+      methods.renderClientDropdown();
+    }
+
+    methods.mountReconGrid();
+    methods.renderMobileInvoiceCards();
+    methods.showToast(`Active Client: ${curr.tradeName}`, 'info');
   },
 
   triggerPurchaseRegisterUpload() {
@@ -1133,21 +1532,19 @@ methods = {
   },
 
   async dispatchAllDeficiencyNotices() {
-    methods.showLoader('Dispatching Statutory Notices...', 'Generating Section 16(2)(aa) deficiency recovery notices in PostgreSQL...');
+    methods.showLoader('Compiling Statutory Notices...', 'Generating Section 16(2)(aa) defect recovery notices in PostgreSQL...');
     try {
       const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
       const res = await ApiService.dispatchAllNotices(clientId);
       if (res && res.dispatchedCount > 0) {
-        methods.showToast(`Statutory Notices Dispatched! ${res.dispatchedCount} vendors notified (₹${methods.formatINR(res.totalBlockedItc)} blocked)`, 'success');
+        methods.showToast(`Statutory Notices Prepared! ${res.dispatchedCount} vendors identified with blocked ITC.`, 'success');
         await methods.switchClient(clientId);
-        if (res.notices && res.notices.length > 0 && res.notices[0].whatsAppUrl) {
-          window.open(res.notices[0].whatsAppUrl, '_blank');
-        }
+        methods.downloadAllNoticesPdf();
       } else {
-        methods.showToast('All vendors are compliant or notices have already been sent.', 'info');
+        methods.showToast('All vendors are compliant or notices have already been compiled.', 'info');
       }
     } catch (err) {
-      methods.showToast('Error dispatching notices: ' + (err?.message || 'Server error'), 'error');
+      methods.showToast('Error generating notices: ' + (err?.message || 'Server error'), 'error');
     } finally {
       methods.hideLoader();
     }
@@ -1287,10 +1684,10 @@ methods = {
           template: (row) => {
             if (row.rawBlockedItc > 0) {
               return '<div class="grid-actions-dual">' +
-                     '<button class="mu-btn mu-btn-sm btn-wa-grid" title="Send WhatsApp Recovery Notice" onclick="window.__gstradar_wa(\'' + 
+                     '<button class="mu-btn mu-btn-sm btn-pdf-grid" title="Download Official Section 16(2)(aa) Defect Notice PDF" onclick="window.__gstradar_pdf_notice(\'' + 
                      row.vendorName.replace(/'/g, "\\'") + '\', \'' + row.invoice + '\', ' + 
-                     row.rawBlockedItc + ', \'' + row.phone + '\')">' +
-                     '<i class="ph-bold ph-whatsapp-logo"></i> WA</button>' +
+                     row.rawBlockedItc + ', \'' + row.vendorGstin + '\', \'' + row.date + '\')">' +
+                     '<i class="ph-bold ph-file-pdf"></i> PDF Notice</button>' +
                      '<button class="mu-btn mu-btn-sm btn-email-grid" title="Send Statutory Email Deficiency Notice (mailto)" onclick="window.__gstradar_email_notice(\'' + 
                      row.vendorName.replace(/'/g, "\\'") + '\', \'' + row.invoice + '\', ' + 
                      row.rawBlockedItc + '\')">' +
@@ -1307,6 +1704,75 @@ methods = {
       },
       filterable: true
     });
+
+    methods.renderMobileInvoiceCards();
+  },
+
+  renderMobileInvoiceCards() {
+    const target = document.getElementById('mu-mobile-invoice-cards');
+    if (!target) return;
+    window._gstradarMethods = methods;
+    if (!state.invoices || state.invoices.length === 0) {
+      target.innerHTML = '<div class="mobile-empty-cards">No purchase vouchers found for this client portfolio.</div>';
+      return;
+    }
+    target.innerHTML = state.invoices.map((inv) => {
+      const isMatched = inv.status === 'MATCHED';
+      const statusTitle = isMatched ? 'MATCHED' : (inv.status === 'MISSING_IN_PORTAL' ? 'MISSING' : 'RATE MISMATCH');
+      const statusClass = 'status-' + inv.status;
+      const blockedAmount = methods.formatINR(inv.blockedItc);
+      const booksAmount = methods.formatINR(inv.booksTax);
+
+      return `
+        <div class="mobile-invoice-card ${isMatched ? 'card-matched' : 'card-discrepancy'}">
+          <div class="mobile-inv-top">
+            <div class="mobile-inv-vendor-info">
+              <strong class="vendor-name-title">${inv.vendorName}</strong>
+              <span class="vendor-gstin font-mono">${inv.vendorGstin}</span>
+            </div>
+            <span class="status-pill ${statusClass}">${statusTitle}</span>
+          </div>
+
+          <div class="mobile-inv-meta-grid">
+            <div class="meta-item">
+              <span class="meta-label">Inv #</span>
+              <span class="meta-val font-mono">${inv.invoiceNumber}</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Date</span>
+              <span class="meta-val">${inv.invoiceDate || '—'}</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Books Tax</span>
+              <span class="meta-val font-mono">₹${booksAmount}</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">2B Portal</span>
+              <span class="meta-val font-mono">${inv.portalTax}</span>
+            </div>
+          </div>
+
+          <div class="mobile-inv-bottom-strip ${isMatched ? 'strip-ok' : 'strip-warn'}">
+            <div class="statutory-itc-tag">
+              <span class="itc-label">${isMatched ? 'Eligible ITC' : 'Locked ITC (Sec 16(2)(aa))'}</span>
+              <span class="itc-amount font-mono font-bold">${isMatched ? '₹' + booksAmount : '₹' + blockedAmount}</span>
+            </div>
+            ${!isMatched ? `
+              <div style="display: flex; gap: 0.35rem; align-items: center;">
+                <button type="button" class="btn-mobile-pdf-notice" onclick="window.__gstradar_pdf_notice?.('${(inv.vendorName || '').replace(/'/g, "\\'")}', '${inv.invoiceNumber}', ${inv.blockedItc}, '${inv.vendorGstin || ''}', '${inv.invoiceDate || ''}')" title="Download Section 16(2)(aa) Notice PDF">
+                  <i class="ph-bold ph-file-pdf"></i> PDF Notice
+                </button>
+                <button type="button" class="btn-mobile-email-notice" onclick="window.__gstradar_email_notice?.('${(inv.vendorName || '').replace(/'/g, "\\'")}', '${inv.invoiceNumber}', ${inv.blockedItc})" title="Email Deficiency Notice">
+                  <i class="ph-bold ph-envelope"></i> Email
+                </button>
+              </div>
+            ` : `
+              <span class="pill-ready-3b"><i class="ph-bold ph-check"></i> Ready for 3B</span>
+            `}
+          </div>
+        </div>
+      `;
+    }).join('');
   },
 
   mountClientsGrid() {
@@ -1315,6 +1781,7 @@ methods = {
     target.innerHTML = '';
 
     const clientRows = state.clients.map(c => ({
+      id: c.id,
       name: c.name,
       gstin: c.gstin,
       contact: c.contactPerson,
@@ -1331,7 +1798,7 @@ methods = {
           title: 'Taxpayer Entity', 
           sortable: true, 
           filterable: true,
-          width: '260px',
+          width: '240px',
           template: (r) => '<strong>' + r.name + '</strong>'
         },
         { 
@@ -1342,15 +1809,23 @@ methods = {
           width: '180px',
           template: (r) => '<span class="font-mono text-teal font-bold">' + r.gstin + '</span>'
         },
-        { field: 'contact', title: 'Authorized Signatory', sortable: true, width: '180px' },
-        { field: 'phone', title: 'Phone / WhatsApp', width: '140px' },
+        { field: 'contact', title: 'Authorized Signatory', sortable: true, width: '170px' },
+        { field: 'phone', title: 'Contact Phone', width: '130px' },
         { field: 'freq', title: 'Filing Cycle', sortable: true, width: '120px' },
         { 
           field: 'status', 
           title: 'Portal Status', 
           sortable: true, 
           width: '140px',
-          template: (r) => '<span class="status-pill status-MATCHED">' + r.status + '</span>'
+          template: (r) => r.status === 'COMPLIANT' || r.status === '100% Compliant' 
+            ? '<span class="status-pill status-MATCHED">100% COMPLIANT</span>' 
+            : '<span class="status-pill status-NOT_IN_2B">ACTION REQUIRED</span>'
+        },
+        {
+          field: 'action',
+          title: 'CA Action',
+          width: '140px',
+          template: (r) => '<button type="button" class="mu-btn mu-btn-sm mu-btn-primary" onclick="window.__gstradar_switch_client(\'' + r.id + '\'); window._gstradarMethods.showReconTab();"><i class="ph-bold ph-arrow-right"></i> Audit Client</button>'
         }
       ],
       pagination: { pageSize: 10, enabled: true },
@@ -1445,11 +1920,12 @@ methods = {
   }
 };
 
-// Global hooks for in-grid WhatsApp clicks & MulanUI dropdown interactions
+// Global hooks for in-grid PDF notice & Email notice clicks & MulanUI dropdown interactions
 if (typeof window !== 'undefined') {
   window.__gstradar_methods = methods;
-  window.__gstradar_wa = (vName, invNo, blockedAmt, phone) => {
-    methods.dispatchWhatsApp(vName, invNo, blockedAmt, phone);
+  window._gstradarMethods = methods;
+  window.__gstradar_pdf_notice = (vName, invNo, blockedAmt, gstin, invDate) => {
+    methods.downloadVendorNoticePdf(vName, invNo, blockedAmt, gstin, invDate);
   };
   window.__gstradar_email_notice = (vName, invNo, blockedAmt) => {
     methods.dispatchEmailNotice(vName, invNo, blockedAmt);
@@ -1482,59 +1958,129 @@ setTimeout(() => {
 }, 60);
 </mu>
 <mu-template>
-  <div class="enterprise-app-root">
+  <div class="enterprise-app-root ${state.isLoggedIn ? 'is-authenticated' : 'is-anonymous'}" id="enterprise-app-root">
 
     <!-- AUTHENTICATION PORTAL (Default Landing Page when not signed in) -->
-    <div class="ca-auth-portal-viewport" style="display: ${state.isLoggedIn ? 'none' : 'flex'};">
+    <div id="ca-auth-portal-viewport" class="ca-auth-portal-viewport" style="display: ${state.isLoggedIn ? 'none' : 'flex'};">
       <div class="auth-station-hero-card">
         
-        <!-- Portal Brand Header -->
-        <div class="auth-portal-header">
-          <div class="auth-logo-badge">
-            <svg width="44" height="44" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"></path>
-              <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
-              <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
-              <circle cx="60" cy="58" r="6" fill="#0284c7"></circle>
-              <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
-              <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
-            </svg>
+        <!-- LEFT SHOWCASE PANEL (Enterprise Desktop Brand Cockpit, collapsed on mobile) -->
+        <div class="auth-showcase-panel">
+          <div class="showcase-badge-pill">
+            <span class="live-ping"></span>
+            <span>NATIONAL CA RECONCILIATION NETWORK</span>
           </div>
-          <div class="auth-portal-titles">
-            <h1 class="auth-portal-title">GSTRadar <span class="badge-ai">AI</span></h1>
-            <p class="auth-portal-subtitle">National CA Station • Section 16(2)(aa) Automated Invoice Reconciliation</p>
+
+          <div class="showcase-brand-center">
+            <div class="showcase-logo-ring">
+              <svg width="56" height="56" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round"></path>
+                <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
+                <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4" class="radar-spinning-circle"></circle>
+                <circle cx="60" cy="58" r="6" fill="#10b981"></circle>
+                <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
+                <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
+              </svg>
+            </div>
+            <h1 class="showcase-title">GSTRadar <span class="badge-ai">AI</span></h1>
+            <p class="showcase-tagline">National CA Station • Section 16(2)(aa) Automated Invoice Reconciliation</p>
+          </div>
+
+          <div class="showcase-features-list">
+            <div class="showcase-feature-item">
+              <div class="feat-icon bg-emerald-subtle"><i class="ph-bold ph-shield-check text-emerald"></i></div>
+              <div class="feat-text">
+                <strong>Zero Cloud Egress Architecture</strong>
+                <p>Taxpayer financials & GSTINs stay in local CA terminal. 100% DPDP Act 2023 compliant.</p>
+              </div>
+            </div>
+            <div class="showcase-feature-item">
+              <div class="feat-icon bg-cyan-subtle"><i class="ph-bold ph-lightning text-cyan"></i></div>
+              <div class="feat-text">
+                <strong>Local PaddleOCR Ingestion</strong>
+                <p>Sub-second physical bill parsing with zero per-token cloud API charges.</p>
+              </div>
+            </div>
+            <div class="showcase-feature-item">
+              <div class="feat-icon bg-amber-subtle"><i class="ph-bold ph-file-pdf text-amber"></i></div>
+              <div class="feat-text">
+                <strong>1-Click Statutory Recovery Notices</strong>
+                <p>Automated Section 16(2)(aa) legal demand notices and PDF dispatches.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-statutory-trust-bar">
+            <span class="trust-tag"><i class="ph-bold ph-buildings"></i> ICAI FRN Verified</span>
+            <span class="trust-tag"><i class="ph-bold ph-database"></i> PostgreSQL 16</span>
+            <span class="trust-tag"><i class="ph-bold ph-lock-key"></i> PBKDF2 + JWT Secure</span>
+          </div>
+
+          <div class="showcase-metrics-ticker">
+            <div class="ticker-col">
+              <span class="ticker-val text-emerald">₹14.2M+</span>
+              <span class="ticker-lbl">Blocked ITC Recovered</span>
+            </div>
+            <div class="ticker-divider"></div>
+            <div class="ticker-col">
+              <span class="ticker-val text-cyan">2,400+</span>
+              <span class="ticker-lbl">Active CA Stations</span>
+            </div>
+            <div class="ticker-divider"></div>
+            <div class="ticker-col">
+              <span class="ticker-val text-amber">0 ms</span>
+              <span class="ticker-lbl">Cloud Egress</span>
+            </div>
           </div>
         </div>
 
-        <!-- Statutory Badges Strip -->
-        <div class="statutory-cert-strip">
-          <span class="cert-pill"><i class="ph-bold ph-shield-check text-teal"></i> Zero Cloud Egress</span>
-          <span class="cert-pill"><i class="ph-bold ph-lock-key text-amber"></i> DPDP Act 2023</span>
-          <span class="cert-pill"><i class="ph-bold ph-buildings text-cyan"></i> ICAI FRN Verified</span>
-          <span class="cert-pill"><i class="ph-bold ph-key text-emerald"></i> PBKDF2 + JWT Secure</span>
-        </div>
+        <!-- RIGHT CONSOLE PANEL (Interactive Auth Terminal for Web & Mobile) -->
+        <div class="auth-console-panel">
 
-        <!-- Auth Navigation Tabs: Sign In & Sign Up / Register on the same page -->
-        <div class="auth-tabs-pill-nav">
-          <button type="button" class="auth-tab-pill ${state.authTab === 'login' ? 'active' : ''}" mu-click="methods.setAuthTabLogin">
-            <i class="ph-bold ph-sign-in"></i> Sign In
-          </button>
-          <button type="button" class="auth-tab-pill ${state.authTab === 'register' ? 'active' : ''}" mu-click="methods.setAuthTabRegister">
-            <i class="ph-bold ph-user-plus"></i> Sign Up / Register
-          </button>
-          <button type="button" class="auth-tab-pill ${state.authTab === 'otp' ? 'active' : ''}" mu-click="methods.setAuthTabOtp">
-            <i class="ph-bold ph-device-mobile"></i> Mobile OTP
-          </button>
-          <button type="button" class="auth-tab-pill ${state.authTab === 'forgot' ? 'active' : ''}" mu-click="methods.setAuthTabForgot">
-            <i class="ph-bold ph-key"></i> Forgot Password
-          </button>
-        </div>
+          <!-- Mobile Brand Banner (Visible only on mobile screens < 1024px) -->
+          <div class="auth-mobile-header">
+            <div class="mobile-auth-logo">
+              <svg width="34" height="34" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round"></path>
+                <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
+                <circle cx="60" cy="58" r="6" fill="#10b981"></circle>
+              </svg>
+            </div>
+            <div class="mobile-auth-titles">
+              <h2 class="mobile-auth-title">GSTRadar <span class="badge-ai">AI</span></h2>
+              <p class="mobile-auth-sub">CA Station • Section 16(2)(aa)</p>
+            </div>
+          </div>
 
-        <!-- Auth Alert / Notification -->
-        <div class="auth-alert-box ${state.authAlertClass}" style="display: ${state.authAlertMessage ? 'flex' : 'none'};">
-          <i class="ph-bold ${state.authAlertIcon}"></i>
-          <span>${state.authAlertMessage}</span>
-        </div>
+          <!-- Statutory Badges Strip -->
+          <div class="statutory-cert-strip">
+            <span class="cert-pill"><i class="ph-bold ph-shield-check text-teal"></i> Zero Cloud Egress</span>
+            <span class="cert-pill"><i class="ph-bold ph-lock-key text-amber"></i> DPDP Act 2023</span>
+            <span class="cert-pill"><i class="ph-bold ph-buildings text-cyan"></i> ICAI FRN</span>
+            <span class="cert-pill"><i class="ph-bold ph-key text-emerald"></i> PBKDF2</span>
+          </div>
+
+          <!-- Auth Navigation Tabs: Sign In & Sign Up / Register on the same page -->
+          <div class="auth-tabs-pill-nav">
+            <button type="button" class="auth-tab-pill ${state.authTab === 'login' ? 'active' : ''}" mu-click="methods.setAuthTabLogin">
+              <i class="ph-bold ph-sign-in"></i> Sign In
+            </button>
+            <button type="button" class="auth-tab-pill ${state.authTab === 'register' ? 'active' : ''}" mu-click="methods.setAuthTabRegister">
+              <i class="ph-bold ph-user-plus"></i> Sign Up / Register
+            </button>
+            <button type="button" class="auth-tab-pill ${state.authTab === 'otp' ? 'active' : ''}" mu-click="methods.setAuthTabOtp">
+              <i class="ph-bold ph-device-mobile"></i> Mobile OTP
+            </button>
+            <button type="button" class="auth-tab-pill ${state.authTab === 'forgot' ? 'active' : ''}" mu-click="methods.setAuthTabForgot">
+              <i class="ph-bold ph-key"></i> Forgot Password
+            </button>
+          </div>
+
+          <!-- Auth Alert / Notification -->
+          <div class="auth-alert-box ${state.authAlertClass}" style="display: ${state.authAlertMessage ? 'flex' : 'none'};">
+            <i class="ph-bold ${state.authAlertIcon}"></i>
+            <span>${state.authAlertMessage}</span>
+          </div>
 
         <!-- TAB 1: EMAIL & PASSWORD LOGIN -->
         <div class="auth-tab-content" style="display: ${state.authTab === 'login' ? 'block' : 'none'};">
@@ -1582,13 +2128,13 @@ setTimeout(() => {
               <!-- 1-Click CA Partner Demo -->
               <button type="button" class="mu-btn btn-demo-quick" mu-click="methods.submitDemoLogin">
                 <i class="ph-bold ph-lightning text-amber"></i>
-                <span>1-Click Demo: Sharma &amp; Associates (FRN: 014529N)</span>
+                <span>1-Click Demo: Sharma & Associates (FRN: 014529N)</span>
               </button>
             </div>
 
             <div class="auth-footer-toggle">
               <span>New CA Firm?</span>
-              <button type="button" class="btn-text-link font-semibold text-teal" mu-click="methods.setAuthTabRegister">Sign Up &amp; Register Firm</button>
+              <button type="button" class="btn-text-link font-semibold text-teal" mu-click="methods.setAuthTabRegister">Sign Up & Register Firm</button>
             </div>
           </div>
         </div>
@@ -1622,7 +2168,7 @@ setTimeout(() => {
 
             <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitVerifyOtpLogin">
               <i class="ph-bold ph-check-circle"></i>
-              <span>Verify OTP &amp; Enter CA Station</span>
+              <span>Verify OTP & Enter CA Station</span>
             </button>
           </div>
         </div>
@@ -1650,7 +2196,7 @@ setTimeout(() => {
             <div class="form-grid-2col">
               <div class="form-group">
                 <label><i class="ph-bold ph-buildings"></i> CA Firm Legal Name</label>
-                <input type="text" id="reg-firm-name" class="auth-input" placeholder="e.g. Singhal &amp; Associates" value="${state.regFirmName || ''}">
+                <input type="text" id="reg-firm-name" class="auth-input" placeholder="e.g. Singhal & Associates" value="${state.regFirmName || ''}">
               </div>
               <div class="form-group">
                 <label><i class="ph-bold ph-certificate"></i> ICAI Firm Reg Number (FRN)</label>
@@ -1671,7 +2217,7 @@ setTimeout(() => {
 
             <div class="form-grid-2col">
               <div class="form-group">
-                <label><i class="ph-bold ph-phone"></i> Mobile Number (WhatsApp Alerts)</label>
+                <label><i class="ph-bold ph-phone"></i> Official Mobile Number (Statutory Alerts)</label>
                 <input type="tel" id="reg-phone" class="auth-input font-mono" placeholder="9812345678" maxlength="10" value="${state.regPhone || ''}">
               </div>
               <div class="form-group">
@@ -1687,7 +2233,7 @@ setTimeout(() => {
 
             <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitRegister">
               <i class="ph-bold ph-buildings"></i>
-              <span>Register CA Firm &amp; Activate 30-Day Pro Trial</span>
+              <span>Register CA Firm & Activate 30-Day Pro Trial</span>
             </button>
 
             <div class="auth-footer-toggle">
@@ -1723,96 +2269,222 @@ setTimeout(() => {
 
             <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" style="display: ${state.forgotOtpSent ? 'flex' : 'none'};" mu-click="methods.submitResetPassword">
               <i class="ph-bold ph-arrow-counter-clockwise"></i>
-              <span>Update Password &amp; Login</span>
+              <span>Update Password & Login</span>
             </button>
           </div>
         </div>
+
+        </div> <!-- Close auth-console-panel -->
 
       </div>
     </div>
 
     <!-- MAIN DASHBOARD VIEWPORT (Visible only when Authenticated) -->
-    <div class="ca-dashboard-viewport" style="display: ${state.isLoggedIn ? 'block' : 'none'};">
+    <div id="ca-dashboard-viewport" class="ca-dashboard-viewport" style="display: ${state.isLoggedIn ? 'flex' : 'none'};">
 
-      <!-- Top Executive Navigation Bar -->
-      <header class="executive-top-navbar">
-        <div class="navbar-inner">
-          
-          <!-- Left Brand & CA Firm Credentials -->
-          <div class="navbar-brand-group">
-            <div class="official-logo-icon">
-              <svg width="40" height="40" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"></path>
-                <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
-                <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
-                <circle cx="60" cy="58" r="6" fill="#0284c7"></circle>
-                <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
-                <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
-              </svg>
-            </div>
-            <div class="brand-text-block">
-              <div class="brand-heading-row">
-                <span class="brand-title">GSTRadar AI</span>
-                <span class="enterprise-badge">${state.subscription.currentPlan || 'Firm Pro Plan (Flagship)'}</span>
-                <span class="mulanui-badge">MulanGrid Powered</span>
-              </div>
-              <div class="brand-firm-sub">
-                <span>${state.user.firmName || state.firm.firmName} (FRN: ${state.user.frn || state.firm.frn})</span>
-                <span class="bullet-sep">•</span>
-                <span class="text-teal">${state.user.partnerName || 'CA Partner'}</span>
-              </div>
-            </div>
+      <!-- ENTERPRISE DESKTOP SIDEBAR (Visible on Web >= 1024px, hidden on Mobile) -->
+      <aside class="ca-desktop-sidebar">
+        <!-- Sidebar Brand Header -->
+        <div class="sidebar-brand-header">
+          <div class="sidebar-logo-icon">
+            <svg width="34" height="34" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round"></path>
+              <path d="M38 42C44.5 35.5 52 32 60 32C68 32 75.5 35.5 82 42" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"></path>
+              <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
+              <circle cx="60" cy="58" r="6" fill="#10b981"></circle>
+              <circle cx="60" cy="58" r="2.5" fill="#ffffff"></circle>
+              <path d="M36 74C42.5 81.5 50.8 85 60 85C69.2 85 77.5 81.5 84 74" stroke="#10b981" stroke-width="5" stroke-linecap="round"></path>
+            </svg>
           </div>
-
-          <!-- Right Quick Actions & Security Badges -->
-          <div class="navbar-actions-group">
-            <div class="security-chip">
-              <span class="pulse-indicator"></span>
-              <span>Zero Cloud Egress • DPDP Act 2023 Certified</span>
-            </div>
-
-            <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
-              <i class="ph-bold ph-camera"></i>
-              <span class="btn-label-desktop">Scan Bill (PaddleOCR)</span>
-              <span class="btn-label-mobile">Scan</span>
-            </button>
-
-            <button class="mu-btn mu-btn-outline btn-action-sync" mu-click="methods.trigger2bUpload" title="Sync GSTR-2B Statement">
-              <i class="ph-bold ph-file-arrow-up"></i>
-              <span class="btn-label-desktop">Sync 2B Portal</span>
-              <span class="btn-label-mobile">Sync</span>
-            </button>
-
-            <button class="mu-btn mu-btn-danger btn-action-pdf" mu-click="methods.exportPdf" title="Download Official Section 16(2)(aa) PDF Workpaper" style="background: #dc2626; color: #fff; border-color: #dc2626;">
-              <i class="ph-bold ph-file-pdf"></i>
-              <span class="btn-label-desktop">PDF Report</span>
-              <span class="btn-label-mobile">PDF</span>
-            </button>
-
-            <button class="mu-btn mu-btn-outline btn-action-export" mu-click="methods.exportWorkpaper" title="Export CA Workpaper CSV">
-              <i class="ph-bold ph-download-simple"></i>
-              <span class="btn-label-desktop">Export CSV</span>
-              <span class="btn-label-mobile">CSV</span>
-            </button>
-
-            <button class="mu-btn mu-btn-outline btn-action-email-client" mu-click="methods.handleEmailClientWorkpaper" title="Email Official Section 16(2)(aa) PDF Workpaper to Client Accounts">
-              <i class="ph-bold ph-envelope text-teal"></i>
-              <span class="btn-label-desktop">Email Client</span>
-              <span class="btn-label-mobile">Email</span>
-            </button>
-
-            <button class="mu-btn mu-btn-outline btn-action-signout" mu-click="methods.handleSignOut" title="Sign Out from CA Station">
-              <i class="ph-bold ph-sign-out text-rose"></i>
-              <span class="btn-label-desktop">Sign Out</span>
-              <span class="btn-label-mobile">Exit</span>
-            </button>
+          <div class="sidebar-brand-text">
+            <div class="sidebar-app-name">GSTRadar <span class="badge-ai-sm">AI</span></div>
+            <div class="sidebar-app-tier">${state.subscription.currentPlan || 'Firm Pro Plan'}</div>
           </div>
-
         </div>
-      </header>
 
-    <!-- Main Workspace Container -->
-    <div class="workspace-wrapper">
+        <!-- Station Partner Credential Card -->
+        <div class="sidebar-partner-card">
+          <div class="partner-avatar-ring">
+            <i class="ph-bold ph-user"></i>
+            <span class="online-indicator-dot"></span>
+          </div>
+          <div class="partner-card-info">
+            <div class="partner-name-text">${state.user.partnerName || 'CA Partner'}</div>
+            <div class="partner-firm-text">${state.user.firmName || state.firm.firmName}</div>
+            <div class="partner-badge-row">
+              <span class="badge-frn">FRN: ${state.user.frn || state.firm.frn}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Client Switcher Trigger inside Sidebar -->
+        <div class="sidebar-section-label">ACTIVE TAXPAYER CLIENT</div>
+        <div class="sidebar-client-selector" id="sidebar-client-card" title="Click to Switch Client Portfolio">
+          <div class="client-selector-inner">
+            <i class="ph-bold ph-buildings text-teal"></i>
+            <div class="selector-text-box">
+              <div class="selector-client-name" id="sidebar-client-name-display">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'Rajesh Trading Co.'}</div>
+              <div class="selector-client-gstin font-mono" id="sidebar-client-gstin-display">${(methods.getSelectedClient() && methods.getSelectedClient().gstin) || '07AAAAA0000A1Z5'}</div>
+            </div>
+            <i class="ph-bold ph-caret-up-down text-muted"></i>
+          </div>
+          <select id="sidebar-client-select" class="sidebar-client-overlay-select" onchange="window.__gstradar_switch_client(this.value)" aria-label="Select Taxpayer Client Portfolio">
+            <option value="c1111111-1111-1111-1111-111111111111">Rajesh Trading Co. • 07AAAAA0000A1Z5 (Action Required)</option>
+            <option value="c2222222-2222-2222-2222-222222222222">Gupta Hardware & Plywood • 07AAACG9281M1ZR (100% Compliant)</option>
+            <option value="c3333333-3333-3333-3333-333333333333">Radhika Sarees & Textiles • 08BBBCP4112K1Z9 (Action Required)</option>
+          </select>
+        </div>
+
+        <!-- Sidebar Navigation Menu -->
+        <div class="sidebar-section-label">STATUTORY WORKSPACES</div>
+        <nav class="sidebar-nav-list">
+          <button type="button" class="${methods.getSidebarClass('reconciliation')}" mu-click="methods.showReconTab">
+            <i class="ph-bold ph-table"></i>
+            <span class="nav-text">Recon Cockpit</span>
+            <span class="nav-pill pill-teal">Sec 16(2)(aa)</span>
+          </button>
+          <button type="button" class="${methods.getSidebarClass('clients')}" mu-click="methods.showClientsTab">
+            <i class="ph-bold ph-buildings"></i>
+            <span class="nav-text">Client Portfolios</span>
+            <span class="nav-pill pill-slate">3</span>
+          </button>
+          <button type="button" class="${methods.getSidebarClass('audit-trail')}" mu-click="methods.showAuditTab">
+            <i class="ph-bold ph-receipt"></i>
+            <span class="nav-text">Audit Trail</span>
+            <span class="nav-pill pill-amber">SHA-256</span>
+          </button>
+          <button type="button" class="${methods.getSidebarClass('rules')}" mu-click="methods.showRulesTab">
+            <i class="ph-bold ph-sliders-horizontal"></i>
+            <span class="nav-text">Rule 36(4) Engine</span>
+          </button>
+          <button type="button" class="${methods.getSidebarClass('pricing')}" mu-click="methods.showPricingTab">
+            <i class="ph-bold ph-sparkle text-amber"></i>
+            <span class="nav-text">Firm Subscription</span>
+            <span class="nav-pill pill-emerald">₹2,999</span>
+          </button>
+          <button type="button" class="${methods.getSidebarClass('reviews')}" mu-click="methods.showReviewsTab">
+            <i class="ph-bold ph-star text-amber"></i>
+            <span class="nav-text">CA Peer Reviews</span>
+            <span class="nav-pill pill-amber">4.9★</span>
+          </button>
+        </nav>
+
+        <!-- System Telemetry Card -->
+        <div class="sidebar-telemetry-box">
+          <div class="telemetry-header">
+            <span class="pulse-indicator"></span>
+            <span>STATION TELEMETRY</span>
+          </div>
+          <div class="telemetry-item">
+            <span>PostgreSQL 16:</span>
+            <span class="text-teal font-mono">CONNECTED</span>
+          </div>
+          <div class="telemetry-item">
+            <span>Local PaddleOCR:</span>
+            <span class="text-cyan font-mono">READY (SUB-SEC)</span>
+          </div>
+          <div class="telemetry-item">
+            <span>DPDP Act 2023:</span>
+            <span class="text-emerald font-mono">ZERO EGRESS</span>
+          </div>
+        </div>
+
+        <!-- Sidebar Sign Out Action -->
+        <div class="sidebar-footer-action">
+          <button type="button" class="sidebar-signout-btn" mu-click="methods.handleSignOut" title="Sign Out of CA Station">
+            <i class="ph-bold ph-sign-out text-rose"></i>
+            <span>Sign Out Terminal</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT LAYOUT (Desktop & Mobile) -->
+      <div class="ca-main-content-layout">
+
+        <!-- EXECUTIVE COCKPIT TOPBAR -->
+        <header class="ca-cockpit-topbar">
+          <div class="topbar-inner">
+            
+            <!-- Mobile Brand Bar (Visible only on mobile < 1024px) -->
+            <div class="mobile-topbar-brand">
+              <div class="mobile-logo-icon">
+                <svg width="28" height="28" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M60 8L102 28V64C102 88.5 78 106 60 112C42 106 18 88.5 18 64V28L60 8Z" fill="#0f172a" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round"></path>
+                  <circle cx="60" cy="58" r="14" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 4"></circle>
+                  <circle cx="60" cy="58" r="6" fill="#10b981"></circle>
+                </svg>
+              </div>
+              <div class="mobile-brand-title">
+                <span>GSTRadar <span class="badge-ai-sm">AI</span></span>
+              </div>
+              <div class="mobile-client-chip" style="position: relative;" title="Switch Client Portfolio">
+                <i class="ph-bold ph-buildings text-teal"></i>
+                <span class="client-short-name">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'Client'}</span>
+                <i class="ph-bold ph-caret-down text-muted"></i>
+                <select class="mobile-client-select-overlay" onchange="window.__gstradar_switch_client(this.value)" aria-label="Switch Client Portfolio">
+                  <option value="c1111111-1111-1111-1111-111111111111">Rajesh Trading Co.</option>
+                  <option value="c2222222-2222-2222-2222-222222222222">Gupta Hardware & Plywood</option>
+                  <option value="c3333333-3333-3333-3333-333333333333">Radhika Sarees & Textiles</option>
+                </select>
+              </div>
+              <button type="button" class="mobile-quick-scan-btn" mu-click="methods.openScanModal" title="Quick OCR Scan">
+                <i class="ph-bold ph-camera"></i>
+              </button>
+            </div>
+
+            <!-- Desktop Breadcrumb & Client Details (Visible on Web >= 1024px) -->
+            <div class="desktop-topbar-left">
+              <div class="topbar-breadcrumb">
+                <span class="crumb-station"><i class="ph-bold ph-shield-check text-teal"></i> CA Station</span>
+                <i class="ph-bold ph-caret-right text-muted"></i>
+                <span class="crumb-firm">${methods.getFirmDisplayName()}</span>
+                <i class="ph-bold ph-caret-right text-muted"></i>
+                <span class="crumb-client font-semibold" title="${state.auditSummary.clientTitle}">${methods.getSelectedClientShortTitle()}</span>
+              </div>
+              <div class="audit-period-tag">
+                <i class="ph-bold ph-calendar-blank"></i>
+                <span>Period: ${state.auditSummary.auditPeriod}</span>
+              </div>
+            </div>
+
+            <!-- Desktop Actions Group (Visible on Web >= 1024px) -->
+            <div class="desktop-topbar-actions">
+              <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
+                <i class="ph-bold ph-camera"></i>
+                <span>Scan Bill (PaddleOCR)</span>
+              </button>
+
+              <button class="mu-btn mu-btn-outline btn-action-sync" mu-click="methods.trigger2bUpload" title="Sync GSTR-2B Statement">
+                <i class="ph-bold ph-file-arrow-up"></i>
+                <span>Sync 2B Portal</span>
+              </button>
+
+              <button class="mu-btn mu-btn-danger btn-action-pdf" mu-click="methods.exportPdf" title="Download Official Section 16(2)(aa) PDF Workpaper">
+                <i class="ph-bold ph-file-pdf"></i>
+                <span>PDF Report</span>
+              </button>
+
+              <button class="mu-btn mu-btn-outline btn-action-export" mu-click="methods.exportWorkpaper" title="Export CA Workpaper CSV">
+                <i class="ph-bold ph-download-simple"></i>
+                <span>Export CSV</span>
+              </button>
+
+              <button class="mu-btn mu-btn-outline btn-action-email-client" mu-click="methods.handleEmailClientWorkpaper" title="Email Official Section 16(2)(aa) PDF Workpaper to Client Accounts">
+                <i class="ph-bold ph-envelope text-teal"></i>
+                <span>Email Client</span>
+              </button>
+
+              <button class="mu-btn mu-btn-outline btn-action-signout" mu-click="methods.handleSignOut" title="Sign Out from CA Station">
+                <i class="ph-bold ph-sign-out text-rose"></i>
+                <span>Sign Out</span>
+              </button>
+            </div>
+
+          </div>
+        </header>
+
+        <!-- Main Workspace Container -->
+        <div class="workspace-wrapper">
       
       <!-- Mobile Quick Action Strip (Guarantees all buttons visible on mobile screens) -->
       <div class="mobile-quick-action-strip">
@@ -1844,8 +2516,8 @@ setTimeout(() => {
           </div>
           <div class="kpi-data-block">
             <span class="kpi-label">TOTAL PURCHASE ITC AUDITED</span>
-            <span class="kpi-value">${state.auditSummary.totalItcAudited}</span>
-            <span class="kpi-subtext">3 Purchase Vouchers (Rule 36(4))</span>
+            <span class="kpi-value" id="kpi-total-itc">${state.auditSummary.totalItcAudited}</span>
+            <span class="kpi-subtext" id="kpi-vouchers-subtext">3 Purchase Vouchers (Rule 36(4))</span>
           </div>
         </div>
 
@@ -1856,8 +2528,8 @@ setTimeout(() => {
           </div>
           <div class="kpi-data-block">
             <span class="kpi-label text-red">LOCKED CASH CREDIT (SEC 16(2)(aa))</span>
-            <span class="kpi-value text-red">${state.auditSummary.totalBlockedItc}</span>
-            <span class="kpi-subtext font-bold text-red">2 Defaulting Vendors Missing in 2B</span>
+            <span class="kpi-value text-red" id="kpi-blocked-itc">${state.auditSummary.totalBlockedItc}</span>
+            <span class="kpi-subtext font-bold text-red" id="kpi-discrepancies-subtext">2 Defaulting Vendors Missing in 2B</span>
           </div>
         </div>
 
@@ -1868,7 +2540,7 @@ setTimeout(() => {
           </div>
           <div class="kpi-data-block">
             <span class="kpi-label text-green">RECOVERABLE GSTR-3B CREDIT</span>
-            <span class="kpi-value text-green">${state.auditSummary.eligibleItc}</span>
+            <span class="kpi-value text-green" id="kpi-eligible-itc">${state.auditSummary.eligibleItc}</span>
             <span class="kpi-subtext">100% Validated in GSTR-2B Portal</span>
           </div>
         </div>
@@ -1880,14 +2552,31 @@ setTimeout(() => {
           </div>
           <div class="kpi-data-block">
             <span class="kpi-label">PORTAL RECONCILIATION RATIO</span>
-            <span class="kpi-value">${state.auditSummary.complianceRate}</span>
+            <span class="kpi-value" id="kpi-compliance-rate">${state.auditSummary.complianceRate}</span>
             <div class="compliance-progress-bar">
-              <div class="progress-fill" style="width: 59.8%"></div>
+              <div class="progress-fill" id="kpi-progress-fill" style="width: ${state.auditSummary.complianceRate || '59.8%'}"></div>
             </div>
           </div>
         </div>
 
       </section>
+
+      <!-- MOBILE FAST DISCREPANCY RECOVERY FEED (Displayed only on Mobile Screens < 1024px) -->
+      <div class="mobile-discrepancy-feed" style="display: ${methods.getMobileDiscrepancyDisplay()}">
+        <div class="mobile-feed-header">
+          <div class="feed-title-block">
+            <span class="feed-pulse-dot"></span>
+            <span class="feed-title-text">Defaulting Suppliers (Section 16(2)(aa))</span>
+          </div>
+          <button type="button" class="btn-batch-notice-mobile" mu-click="methods.downloadAllNoticesPdf" title="Download Statutory Section 16(2)(aa) Defect Notices PDF">
+            <i class="ph-bold ph-file-pdf"></i> PDF Notices
+          </button>
+        </div>
+        <div id="mu-mobile-invoice-cards" class="mobile-cards-mount"></div>
+        <div class="mobile-table-hint">
+          <i class="ph-bold ph-arrows-left-right"></i> Detailed MulanGrid table below (swipe left to inspect):
+        </div>
+      </div>
 
       <!-- Primary Navigation Bar (MulanUI Tabs) -->
       <nav class="enterprise-nav-tabs">
@@ -1948,7 +2637,7 @@ setTimeout(() => {
               </div>
               <div>
                 <h2 class="audit-main-heading">GSTRadar AI — Statutory Reconciliation Audit Sheet</h2>
-                <p class="audit-act-sub">Audit under Section 16(2)(aa) of CGST Act 2017 &amp; Rule 36(4)</p>
+                <p class="audit-act-sub">Audit under Section 16(2)(aa) of CGST Act 2017 & Rule 36(4)</p>
               </div>
             </div>
           </div>
@@ -1984,11 +2673,11 @@ setTimeout(() => {
             <button class="mu-btn mu-btn-sm mu-btn-primary" mu-click="methods.loadSample2bStatement" title="1-Click GSTR-2B Statement Test Ingestion">
               <i class="ph-bold ph-sparkle"></i> 1-Click 2B Sync
             </button>
-            <button class="mu-btn mu-btn-sm btn-batch-wa" mu-click="methods.dispatchAllDeficiencyNotices" title="Batch dispatch Section 16(2)(aa) deficiency notices to all defaulting vendors">
-              <i class="ph-bold ph-whatsapp-logo"></i> Dispatch Notices
+            <button class="mu-btn mu-btn-sm mu-btn-danger" mu-click="methods.downloadAllNoticesPdf" title="Download Section 16(2)(aa) Statutory Deficiency Notice PDF Pack">
+              <i class="ph-bold ph-file-pdf"></i> Download Notices PDF
             </button>
-            <button class="mu-btn mu-btn-sm btn-email-client" mu-click="methods.handleEmailClientWorkpaper" title="Email Official Section 16(2)(aa) PDF Workpaper to Client Accounts">
-              <i class="ph-bold ph-envelope"></i> Email Workpaper
+            <button class="mu-btn mu-btn-sm btn-email-client" mu-click="methods.emailAllDeficiencyNotices" title="Email Section 16(2)(aa) deficiency notices to all defaulting vendors">
+              <i class="ph-bold ph-envelope"></i> Email All Notices
             </button>
           </div>
         </div>
@@ -2065,7 +2754,7 @@ setTimeout(() => {
               <i class="ph-bold ph-scales text-teal"></i>
               <div>
                 <strong>Rule 36(4) Rounding Difference Tolerance</strong>
-                <p class="text-muted">Permissible invoice tax rounding difference between books &amp; portal</p>
+                <p class="text-muted">Permissible invoice tax rounding difference between books & portal</p>
               </div>
             </div>
             <div class="rule-body">
@@ -2088,10 +2777,10 @@ setTimeout(() => {
 
           <div class="rule-card">
             <div class="rule-header">
-              <i class="ph-bold ph-whatsapp-logo text-teal"></i>
+              <i class="ph-bold ph-file-pdf text-teal"></i>
               <div>
-                <strong>1-Click WhatsApp Deficiency Notice Recovery Desk</strong>
-                <p class="text-muted">Automated bilingual statutory notice generator for defaulting vendors</p>
+                <strong>1-Click Statutory Defect Notice Recovery Desk</strong>
+                <p class="text-muted">Automated printable legal notice generator and email dispatcher for defaulting vendors</p>
               </div>
             </div>
             <div class="rule-body">
@@ -2123,7 +2812,7 @@ setTimeout(() => {
           <div class="tier-card">
             <div class="tier-card-header">
               <h3 class="tier-name">Starter Plan</h3>
-              <p class="tier-target">Solo CA Practitioners &amp; Tax Advocates</p>
+              <p class="tier-target">Solo CA Practitioners & Tax Advocates</p>
               <div class="tier-price-row">
                 <span class="tier-currency">₹</span>
                 <span class="tier-amount">1,299</span>
@@ -2135,7 +2824,7 @@ setTimeout(() => {
               <li><i class="ph-bold ph-check text-green"></i> 500 Monthly OCR Invoice Scans</li>
               <li><i class="ph-bold ph-check text-green"></i> GSTR-2B Statement JSON Sync</li>
               <li><i class="ph-bold ph-check text-green"></i> Section 16(2)(aa) Block Detection</li>
-              <li><i class="ph-bold ph-check text-green"></i> Email &amp; Community Support</li>
+              <li><i class="ph-bold ph-check text-green"></i> Email & Community Support</li>
             </ul>
             <button class="mu-btn mu-btn-outline w-full btn-tier" mu-click="methods.selectPlan('Starter Plan')">
               Select Starter Plan
@@ -2147,7 +2836,7 @@ setTimeout(() => {
             <div class="popular-ribbon">MOST POPULAR • CA FIRM FLAGSHIP</div>
             <div class="tier-card-header">
               <h3 class="tier-name text-teal">Firm Pro Plan</h3>
-              <p class="tier-target">Mid &amp; Large Chartered Accountant Firms</p>
+              <p class="tier-target">Mid & Large Chartered Accountant Firms</p>
               <div class="tier-price-row">
                 <span class="tier-currency text-teal">₹</span>
                 <span class="tier-amount text-teal">2,999</span>
@@ -2157,10 +2846,10 @@ setTimeout(() => {
             <ul class="tier-feature-list">
               <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>Unlimited Client Portfolios</strong></li>
               <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>2,500 Monthly Invoices Scanned</strong></li>
-              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>1-Click WhatsApp Notice Recovery Gateway</strong></li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>1-Click Statutory Notice PDF & Email Dispatch</strong></li>
               <li><i class="ph-bold ph-check-circle text-teal"></i> <strong>Rule 36(4) AI Reconciliation Engine</strong></li>
               <li><i class="ph-bold ph-check-circle text-teal"></i> Local Zero-Egress DPDP Certified Security</li>
-              <li><i class="ph-bold ph-check-circle text-teal"></i> Priority WhatsApp &amp; ICAI Peer Desk</li>
+              <li><i class="ph-bold ph-check-circle text-teal"></i> Priority Phone & ICAI Peer Desk</li>
             </ul>
             <button class="mu-btn mu-btn-primary w-full btn-tier" mu-click="methods.selectPlan('Firm Pro Plan')">
               Current Active Plan (Renew)
@@ -2171,7 +2860,7 @@ setTimeout(() => {
           <div class="tier-card">
             <div class="tier-card-header">
               <h3 class="tier-name">Enterprise Tier</h3>
-              <p class="tier-target">Multi-Branch Distributors &amp; Mega CA Networks</p>
+              <p class="tier-target">Multi-Branch Distributors & Mega CA Networks</p>
               <div class="tier-price-row">
                 <span class="tier-currency">₹</span>
                 <span class="tier-amount">5,999</span>
@@ -2181,7 +2870,7 @@ setTimeout(() => {
             <ul class="tier-feature-list">
               <li><i class="ph-bold ph-check text-green"></i> Unlimited Taxpayer Entities</li>
               <li><i class="ph-bold ph-check text-green"></i> Unlimited Monthly Invoice Scans</li>
-              <li><i class="ph-bold ph-check text-green"></i> <strong>Direct Tally Prime, SAP &amp; Zoho ERP Sync</strong></li>
+              <li><i class="ph-bold ph-check text-green"></i> <strong>Direct Tally Prime, SAP & Zoho ERP Sync</strong></li>
               <li><i class="ph-bold ph-check text-green"></i> Multi-Partner Role-Based Access (RBAC)</li>
               <li><i class="ph-bold ph-check text-green"></i> Immutable SHA-256 Audit Trail Export</li>
               <li><i class="ph-bold ph-check text-green"></i> Dedicated Account Compliance Manager</li>
@@ -2240,13 +2929,13 @@ setTimeout(() => {
               <span class="review-date">02-Oct-2026</span>
             </div>
             <p class="review-body">
-              "Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click WhatsApp deficiency notice recovered 90% of missing invoices before GSTR-3B filing."
+              "Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click statutory defect notice PDF recovered 90% of missing invoices before GSTR-3B filing."
             </p>
             <div class="review-author-row">
               <div class="author-avatar-chip">RG</div>
               <div>
                 <strong>CA Rajesh Gupta, Partner</strong>
-                <span class="author-firm-sub">R. Gupta &amp; Co. (FRN: 009821N) • New Delhi</span>
+                <span class="author-firm-sub">R. Gupta & Co. (FRN: 009821N) • New Delhi</span>
               </div>
             </div>
           </div>
@@ -2254,30 +2943,6 @@ setTimeout(() => {
       </main>
 
     </div>
-
-    <!-- Mobile Bottom Navigation (Visible on mobile/tablet screens) -->
-    <nav class="mobile-bottom-tabs-bar">
-      <button class="${methods.getMobileTabClass('reconciliation')}" mu-click="methods.showReconTab">
-        <i class="ph-bold ph-table"></i>
-        <span>Audit Grid</span>
-      </button>
-      <button class="${methods.getMobileTabClass('clients')}" mu-click="methods.showClientsTab">
-        <i class="ph-bold ph-buildings"></i>
-        <span>Clients</span>
-      </button>
-      <button class="${methods.getMobileTabClass('pricing')}" mu-click="methods.showPricingTab">
-        <i class="ph-bold ph-credit-card"></i>
-        <span>Plans</span>
-      </button>
-      <button class="${methods.getMobileTabClass('reviews')}" mu-click="methods.showReviewsTab">
-        <i class="ph-bold ph-star"></i>
-        <span>Reviews</span>
-      </button>
-      <button class="mobile-nav-item mobile-nav-signout" mu-click="methods.handleSignOut" title="Sign Out of CA Station">
-        <i class="ph-bold ph-sign-out"></i>
-        <span>Sign Out</span>
-      </button>
-    </nav>
 
     <!-- CAMERA OCR SCANNER MODAL (PaddleOCR Neural Engine) -->
     <div class="scanner-modal-backdrop" mu-if="state.isScanModalOpen">
@@ -2307,7 +2972,7 @@ setTimeout(() => {
           <div class="scanner-center-content">
             <i class="ph-bold ph-scan scanner-big-icon"></i>
             <span class="scanner-status-text">${state.scanStatusText}</span>
-            <span class="scanner-subtext">Align Invoice #, GSTIN &amp; Tax Summary</span>
+            <span class="scanner-subtext">Align Invoice #, GSTIN & Tax Summary</span>
           </div>
         </div>
 
@@ -2320,7 +2985,7 @@ setTimeout(() => {
             mu-click="methods.handleProcessScan">
             <i class="ph-bold ph-lightning"></i>
             <span mu-if="state.isScanning">Extracting Bounding Boxes (PaddleOCR)...</span>
-            <span mu-if="!state.isScanning">Capture &amp; Run Local OCR</span>
+            <span mu-if="!state.isScanning">Capture & Run Local OCR</span>
           </button>
         </div>
       </div>
@@ -2334,7 +2999,7 @@ setTimeout(() => {
             <i class="ph-bold ph-star text-amber"></i>
             <div>
               <h3>How to Review GSTRadar AI</h3>
-              <p class="text-muted">ICAI Peer Review &amp; CA Community Feedback</p>
+              <p class="text-muted">ICAI Peer Review & CA Community Feedback</p>
             </div>
           </div>
           <button class="scanner-btn-close" mu-click="methods.closeReviewModal">
@@ -2358,7 +3023,7 @@ setTimeout(() => {
 
           <div class="form-group mt-3">
             <label>Auditor / Reviewer</label>
-            <input type="text" class="auth-input" value="CA Nitin Sharma, Partner (Sharma &amp; Associates)" readonly>
+            <input type="text" class="auth-input" value="CA Nitin Sharma, Partner (Sharma & Associates)" readonly>
           </div>
 
           <div class="form-group mt-2">
@@ -2381,11 +3046,39 @@ setTimeout(() => {
     <footer class="enterprise-desktop-footer">
       <div class="footer-inner">
         <div class="footer-bottom-bar">
-          <span>&copy; 2026 GSTRadar AI • Universal CA Reconciliation Platform • Zero Cloud Egress • DPDP Act 2023 Certified</span>
+          <span>© 2026 GSTRadar AI • Universal CA Reconciliation Platform • Zero Cloud Egress • DPDP Act 2023 Certified</span>
           <span class="footer-version-text">Build: v2.4.0-firmpro • 100% Offline Capable</span>
         </div>
       </div>
     </footer>
+
+    </div> <!-- Close ca-main-content-layout -->
+
+    <!-- NATIVE MOBILE BOTTOM NAVIGATION (Visible on Mobile/Tablet < 1024px, hidden on desktop) -->
+    <nav class="ca-mobile-bottom-nav">
+      <button type="button" class="${methods.getMobileTabClass('reconciliation')}" mu-click="methods.showReconTab">
+        <i class="ph-bold ph-table"></i>
+        <span>Recon</span>
+      </button>
+      <button type="button" class="${methods.getMobileTabClass('clients')}" mu-click="methods.showClientsTab">
+        <i class="ph-bold ph-buildings"></i>
+        <span>Clients</span>
+      </button>
+      <button type="button" class="mobile-nav-item mobile-nav-center-scan" mu-click="methods.openScanModal" title="Quick OCR Scan">
+        <div class="center-scan-circle">
+          <i class="ph-bold ph-camera"></i>
+        </div>
+        <span>Scan Bill</span>
+      </button>
+      <button type="button" class="${methods.getMobileTabClass('audit-trail')}" mu-click="methods.showAuditTab">
+        <i class="ph-bold ph-receipt"></i>
+        <span>Audit</span>
+      </button>
+      <button type="button" class="mobile-nav-item mobile-nav-signout" mu-click="methods.handleSignOut" title="Sign Out of CA Station">
+        <i class="ph-bold ph-sign-out"></i>
+        <span>Sign Out</span>
+      </button>
+    </nav>
 
     </div> <!-- Close ca-dashboard-viewport -->
 
@@ -2442,20 +3135,203 @@ setTimeout(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2.5rem 1rem;
-  background: radial-gradient(circle at 50% 15%, #0f172a 0%, #090d16 100%);
+  padding: 2.5rem 1.5rem;
+  background: radial-gradient(circle at 50% 12%, #0e172a 0%, #060a14 100%);
   box-sizing: border-box;
 }
 
 .auth-station-hero-card {
   width: 100%;
-  max-width: 580px;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  border: 1px solid #e2e8f0;
-  padding: 2.25rem;
+  max-width: 1100px;
+  background: #0d1527;
+  border-radius: 24px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8), 0 0 50px rgba(2, 132, 199, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  overflow: hidden;
   box-sizing: border-box;
+}
+
+/* Left Showcase Panel (Desktop) */
+.auth-showcase-panel {
+  background: linear-gradient(165deg, #091326 0%, #08101e 100%);
+  border-right: 1px solid rgba(56, 189, 248, 0.15);
+  padding: 3rem 2.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.75rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-showcase-panel::before {
+  content: '';
+  position: absolute;
+  top: -80px;
+  left: -80px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.25) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.showcase-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #38bdf8;
+  letter-spacing: 0.05em;
+  width: fit-content;
+}
+
+.showcase-brand-center {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.showcase-logo-ring {
+  background: #0f1a30;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 18px;
+  padding: 0.65rem;
+  box-shadow: 0 10px 25px rgba(2, 132, 199, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.showcase-title {
+  margin: 0;
+  font-size: 2.15rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.showcase-tagline {
+  margin: 0;
+  font-size: 0.925rem;
+  color: #94a3b8;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.showcase-features-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.showcase-feature-item {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+}
+
+.feat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.feat-text strong {
+  display: block;
+  font-size: 0.85rem;
+  color: #f1f5f9;
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+}
+
+.feat-text p {
+  margin: 0;
+  font-size: 0.775rem;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.showcase-statutory-trust-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.trust-tag {
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.showcase-metrics-ticker {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 12px;
+  padding: 0.85rem 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ticker-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ticker-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-family: monospace;
+}
+
+.ticker-lbl {
+  font-size: 0.68rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ticker-divider {
+  width: 1px;
+  height: 28px;
+  background: #1e293b;
+}
+
+/* Right Console Panel */
+.auth-console-panel {
+  padding: 3rem 2.75rem;
+  background: #0d1527;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.auth-mobile-header {
+  display: none; /* Shown only on mobile */
 }
 
 .auth-portal-header {
@@ -2517,30 +3393,30 @@ setTimeout(() => {
   gap: 0.4rem;
   margin-bottom: 1.5rem;
   padding: 0.65rem 0.85rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.2);
   border-radius: 10px;
 }
 
 .cert-pill {
   font-size: 0.72rem;
   font-weight: 700;
-  color: #334155;
+  color: #e2e8f0;
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  background: #ffffff;
+  background: rgba(30, 41, 59, 0.8);
   padding: 0.25rem 0.55rem;
   border-radius: 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
 .auth-tabs-pill-nav {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0.35rem;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background: #090e1a;
+  border: 1px solid rgba(56, 189, 248, 0.2);
   border-radius: 10px;
   padding: 0.3rem;
   margin-bottom: 1.5rem;
@@ -3633,13 +4509,11 @@ table.mu-grid tbody td {
   letter-spacing: 0.02em;
 }
 
-/* In-Grid WhatsApp Action Button */
-.btn-wa-grid {
-  background-color: #25d366 !important;
-  color: white !important;
+/* In-Grid Statutory Notice Action Buttons */
+.btn-grid-act {
   border: none !important;
   border-radius: 6px !important;
-  padding: 0.4rem 0.8rem !important;
+  padding: 0.4rem 0.75rem !important;
   font-size: 0.75rem !important;
   font-weight: 700 !important;
   display: inline-flex !important;
@@ -3649,7 +4523,7 @@ table.mu-grid tbody td {
   transition: opacity 0.2s !important;
   box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
 }
-.btn-wa-grid:hover {
+.btn-grid-act:hover {
   opacity: 0.9 !important;
 }
 
@@ -5091,5 +5965,1751 @@ table.mu-grid tbody td {
 
 .toast-close-btn:hover {
   color: #ffffff;
+}
+
+/* ==========================================================================
+   LIGHTWEIGHT ENTERPRISE SOFT UI DESIGN SYSTEM — GSTRadar AI
+   Ultra-clean light surfaces, refined low-opacity shadows, crisp micro-rims
+   ========================================================================== */
+.enterprise-app-root {
+  /* Crisp Enterprise Light Palette */
+  --neu-bg: #f8fafc;
+  --neu-surface: #ffffff;
+  --neu-surface-elevated: #ffffff;
+  --neu-light: #ffffff;
+  --neu-dark: rgba(148, 163, 184, 0.15);
+  --neu-dark-deep: rgba(148, 163, 184, 0.22);
+  --neu-rim: #e2e8f0;
+  --neu-border-subtle: #edf2f7;
+
+  /* Enterprise High-Contrast Slate Typography */
+  --neu-ink: #0f172a;
+  --neu-ink-secondary: #334155;
+  --neu-muted: #64748b;
+
+  /* Executive Brand & Statutory Accents */
+  --neu-primary: #2563eb;
+  --neu-primary-dark: #1d4ed8;
+  --neu-primary-subtle: rgba(37, 99, 235, 0.06);
+  --neu-emerald: #059669;
+  --neu-emerald-subtle: rgba(5, 150, 105, 0.06);
+  --neu-rose: #dc2626;
+  --neu-rose-subtle: rgba(220, 38, 38, 0.06);
+  --neu-amber: #d97706;
+  --neu-cyan: #0284c7;
+
+  /* Standard Radii */
+  --neu-radius-xl: 18px;
+  --neu-radius-lg: 14px;
+  --neu-radius-md: 10px;
+  --neu-radius-sm: 8px;
+  --neu-radius-pill: 999px;
+
+  /* Subtle, Lightweight Shadows (Low-opacity modern enterprise depth) */
+  --neu-extruded:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 6px 16px -2px rgba(148, 163, 184, 0.14);
+
+  --neu-extruded-sm:
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 3px 8px -1px rgba(148, 163, 184, 0.10);
+
+  --neu-extruded-xs:
+    0 1px 3px rgba(148, 163, 184, 0.12);
+
+  /* Inset Carved Grooves for Form Fields, Progress Tracks, Active Tabs */
+  --neu-inset:
+    inset 0 1px 3px rgba(148, 163, 184, 0.12);
+
+  --neu-inset-deep:
+    inset 0 2px 4px rgba(148, 163, 184, 0.16);
+
+  /* Clean White Surfaces */
+  --neu-convex: #ffffff;
+  --neu-concave: #f8fafc;
+
+  background: var(--neu-bg) !important;
+  color: var(--neu-ink) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.012em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tabular Financial Numbers */
+.enterprise-app-root .font-mono,
+.enterprise-app-root .kpi-value,
+.enterprise-app-root .itc-amount,
+.enterprise-app-root .statutory-total-box,
+.enterprise-app-root .recon-grid-table td {
+  font-feature-settings: "tnum" 1, "cv05" 1;
+}
+
+/* ==========================================================================
+   NEUMORPHIC SURFACES & CONTAINERS (Light Extrusion with Crisp Top Rim)
+   ========================================================================== */
+.enterprise-app-root .kpi-metric-card,
+.enterprise-app-root .audit-sheet-surface,
+.enterprise-app-root .rule-card,
+.enterprise-app-root .tier-card,
+.enterprise-app-root .review-item-card,
+.enterprise-app-root .current-plan-card-mini,
+.enterprise-app-root .surge-pack-banner,
+.enterprise-app-root .pricing-header-banner,
+.enterprise-app-root .statutory-total-box,
+.enterprise-app-root .universal-client-bar,
+.enterprise-app-root .recon-action-toolbar,
+.enterprise-app-root .mobile-invoice-card,
+.enterprise-app-root .client-dropdown-menu {
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-md) !important;
+  box-shadow: var(--neu-extruded) !important;
+  color: var(--neu-ink) !important;
+  position: relative;
+}
+
+.enterprise-app-root .audit-sheet-surface {
+  border-radius: var(--neu-radius-xl) !important;
+  padding: 1.75rem !important;
+}
+
+.enterprise-app-root .kpi-metric-card,
+.enterprise-app-root .tier-card,
+.enterprise-app-root .review-item-card,
+.enterprise-app-root .rule-card {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.enterprise-app-root .kpi-metric-card:hover,
+.enterprise-app-root .tier-card:hover,
+.enterprise-app-root .review-item-card:hover,
+.enterprise-app-root .rule-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    10px 10px 22px var(--neu-dark-deep),
+    -10px -10px 22px var(--neu-light) !important;
+}
+
+.enterprise-app-root .kpi-card-danger {
+  border-left: 4px solid var(--neu-rose) !important;
+}
+
+.enterprise-app-root .tier-card-popular {
+  border: 2px solid var(--neu-primary) !important;
+  transform: translateY(-4px);
+}
+
+/* Elevated Tactile Icons */
+.enterprise-app-root .kpi-icon-wrap,
+.enterprise-app-root .feat-icon,
+.enterprise-app-root .option-icon-box {
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-sm) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+}
+.enterprise-app-root .bg-blue-subtle { color: var(--neu-primary) !important; }
+.enterprise-app-root .bg-red-subtle { color: var(--neu-rose) !important; }
+.enterprise-app-root .bg-green-subtle,
+.enterprise-app-root .bg-emerald-subtle { color: var(--neu-emerald) !important; }
+.enterprise-app-root .bg-teal-subtle,
+.enterprise-app-root .bg-cyan-subtle { color: var(--neu-cyan) !important; }
+.enterprise-app-root .bg-amber-subtle { color: var(--neu-amber) !important; }
+
+.enterprise-app-root .kpi-value {
+  color: var(--neu-ink);
+  font-weight: 800;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+.enterprise-app-root .kpi-label {
+  color: var(--neu-muted) !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.enterprise-app-root .kpi-subtext,
+.enterprise-app-root .text-muted {
+  color: var(--neu-muted) !important;
+  font-size: 0.74rem;
+}
+
+/* Inset Carved Progress Groove */
+.enterprise-app-root .compliance-progress-bar,
+.enterprise-app-root .loader-progress-track {
+  background: var(--neu-bg) !important;
+  box-shadow: var(--neu-inset) !important;
+  border-radius: 999px !important;
+  height: 10px !important;
+  border: 1px solid rgba(203, 213, 225, 0.3) !important;
+  overflow: hidden;
+}
+.enterprise-app-root .progress-fill,
+.enterprise-app-root .loader-progress-bar {
+  background: linear-gradient(90deg, #2563eb, #059669) !important;
+  border-radius: 999px !important;
+  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* ==========================================================================
+   NEUMORPHIC BUTTONS (Tactile convex surfaces with crisp pressed feedback)
+   ========================================================================== */
+.enterprise-app-root .mu-btn,
+.enterprise-app-root .google-auth-btn,
+.enterprise-app-root .btn-batch-notice-mobile,
+.enterprise-app-root .quick-chip-btn,
+.enterprise-app-root .btn-grid-act,
+.enterprise-app-root .scanner-btn-close {
+  background: var(--neu-convex) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-sm) !important;
+  font-weight: 700 !important;
+  color: var(--neu-ink) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+  transition: all 0.15s ease !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.15rem;
+}
+
+.enterprise-app-root .mu-btn:hover,
+.enterprise-app-root .quick-chip-btn:hover,
+.enterprise-app-root .google-auth-btn:hover {
+  box-shadow: var(--neu-extruded) !important;
+  transform: translateY(-1px);
+}
+
+.enterprise-app-root .mu-btn:active,
+.enterprise-app-root .google-auth-btn:active,
+.enterprise-app-root .quick-chip-btn:active,
+.enterprise-app-root .ca-sidebar-link:active,
+.enterprise-app-root .mobile-nav-item:active {
+  background: var(--neu-bg) !important;
+  box-shadow: var(--neu-inset) !important;
+  transform: translateY(1px);
+}
+
+.enterprise-app-root .mu-btn-primary,
+.enterprise-app-root .btn-auth-action,
+.enterprise-app-root .quick-chip-btn.bg-teal {
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  box-shadow:
+    5px 5px 12px rgba(37, 99, 235, 0.4),
+    -4px -4px 10px var(--neu-light) !important;
+}
+.enterprise-app-root .mu-btn-primary:active,
+.enterprise-app-root .btn-auth-action:active {
+  box-shadow:
+    inset 3px 3px 6px #1e3a8a,
+    inset -3px -3px 6px #3b82f6 !important;
+}
+
+.enterprise-app-root .mu-btn-outline,
+.enterprise-app-root .mu-btn-secondary,
+.enterprise-app-root .quick-chip-btn.bg-slate {
+  background: var(--neu-convex) !important;
+  color: var(--neu-ink) !important;
+}
+
+.enterprise-app-root .mu-btn-danger,
+.enterprise-app-root .btn-action-pdf {
+  background: linear-gradient(145deg, #ef4444, #dc2626) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  box-shadow:
+    4px 4px 10px rgba(220, 38, 38, 0.35),
+    -4px -4px 10px var(--neu-light) !important;
+}
+.enterprise-app-root .mu-btn-danger:active {
+  box-shadow:
+    inset 3px 3px 6px #991b1b,
+    inset -3px -3px 6px #ef4444 !important;
+}
+
+.enterprise-app-root .btn-notice-pdf,
+.enterprise-app-root .btn-batch-notice-mobile {
+  background: linear-gradient(145deg, #ef4444, #dc2626) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  box-shadow:
+    3px 3px 8px rgba(220, 38, 38, 0.25),
+    -2px -2px 6px var(--neu-light) !important;
+}
+.enterprise-app-root .btn-notice-email {
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  color: #ffffff !important;
+  box-shadow:
+    3px 3px 8px rgba(37, 99, 235, 0.25),
+    -2px -2px 6px var(--neu-light) !important;
+}
+
+.enterprise-app-root .btn-google-sso {
+  background: var(--neu-convex) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+  color: var(--neu-ink) !important;
+  border: 1px solid var(--neu-rim) !important;
+  font-weight: 600 !important;
+}
+
+.enterprise-app-root .btn-demo-quick {
+  background: var(--neu-convex) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+  border: 1px dashed var(--neu-primary) !important;
+  color: var(--neu-primary-dark) !important;
+  font-weight: 700 !important;
+}
+
+/* ==========================================================================
+   NEUMORPHIC INPUTS (Sunken Carved Grooves with Crisp Focus Ring)
+   ========================================================================== */
+.enterprise-app-root .auth-input,
+.enterprise-app-root .otp-box-input,
+.enterprise-app-root .review-textarea,
+.enterprise-app-root input[type="text"],
+.enterprise-app-root input[type="email"],
+.enterprise-app-root input[type="password"],
+.enterprise-app-root input[type="tel"],
+.enterprise-app-root select,
+.enterprise-app-root textarea {
+  background: var(--neu-bg) !important;
+  border: 1px solid rgba(203, 213, 225, 0.45) !important;
+  border-radius: var(--neu-radius-sm) !important;
+  box-shadow: var(--neu-inset) !important;
+  color: var(--neu-ink) !important;
+  padding: 0.75rem 1rem;
+  font-size: 0.88rem;
+  transition: all 0.15s ease;
+}
+
+.enterprise-app-root .auth-input:focus,
+.enterprise-app-root input:focus,
+.enterprise-app-root textarea:focus {
+  outline: none !important;
+  border-color: var(--neu-primary) !important;
+  box-shadow:
+    var(--neu-inset),
+    0 0 0 2px rgba(37, 99, 235, 0.25) !important;
+}
+
+.enterprise-app-root .form-group label,
+.enterprise-app-root .remember-label {
+  color: var(--neu-ink-secondary) !important;
+  font-weight: 700;
+  font-size: 0.8rem;
+  margin-bottom: 0.35rem;
+  display: block;
+}
+
+/* Neumorphic Extruded Pills & Badges */
+.enterprise-app-root .status-pill,
+.enterprise-app-root .nav-pill,
+.enterprise-app-root .cert-pill,
+.enterprise-app-root .trust-tag,
+.enterprise-app-root .pill-ready-3b,
+.enterprise-app-root .audit-period-tag,
+.enterprise-app-root .badge-frn {
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-pill) !important;
+  box-shadow: var(--neu-extruded-xs) !important;
+  background: var(--neu-surface) !important;
+  color: var(--neu-ink-secondary) !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  padding: 0.25rem 0.7rem !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* ==========================================================================
+   NEUMORPHIC AUTH PORTAL (Dual-Tone Enterprise Architecture)
+   ========================================================================== */
+.enterprise-app-root .ca-auth-portal-viewport {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--neu-bg) !important;
+}
+
+.enterprise-app-root .auth-station-hero-card {
+  width: 100%;
+  max-width: 1100px;
+  min-height: 640px;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: 32px !important;
+  box-shadow:
+    12px 12px 28px var(--neu-dark),
+    -12px -12px 28px var(--neu-light) !important;
+  overflow: hidden;
+}
+
+/* Showcase Panel: Sleek Dark Slate Enterprise Terminal */
+.enterprise-app-root .auth-showcase-panel {
+  background: #0f172a !important;
+  border-radius: 32px 0 0 32px;
+  padding: 3.25rem 2.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: inset -6px 0 16px rgba(0, 0, 0, 0.35) !important;
+  position: relative;
+}
+
+.enterprise-app-root .auth-showcase-panel::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.22) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.enterprise-app-root .showcase-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  background: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 999px !important;
+  box-shadow:
+    inset 2px 2px 4px rgba(0, 0, 0, 0.5),
+    inset -2px -2px 4px rgba(255, 255, 255, 0.08) !important;
+  color: #60a5fa !important;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  width: fit-content;
+}
+
+.enterprise-app-root .live-ping {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.enterprise-app-root .showcase-logo-ring {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    4px 4px 10px rgba(0, 0, 0, 0.45),
+    -4px -4px 10px rgba(255, 255, 255, 0.06) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.enterprise-app-root .showcase-title {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #ffffff !important;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.5rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.enterprise-app-root .badge-ai {
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
+  color: #ffffff !important;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+}
+
+.enterprise-app-root .showcase-tagline {
+  color: #94a3b8 !important;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin: 0 0 2rem 0;
+}
+
+.enterprise-app-root .showcase-features-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.enterprise-app-root .showcase-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.enterprise-app-root .showcase-feature-item .feat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow:
+    3px 3px 6px rgba(0, 0, 0, 0.4),
+    -3px -3px 6px rgba(255, 255, 255, 0.05) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.15rem;
+}
+
+.enterprise-app-root .showcase-feature-item .feat-text strong {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f8fafc !important;
+  margin-bottom: 0.2rem;
+}
+
+.enterprise-app-root .showcase-feature-item .feat-text p {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #94a3b8 !important;
+  line-height: 1.4;
+}
+
+.enterprise-app-root .showcase-statutory-trust-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+.enterprise-app-root .showcase-statutory-trust-bar .trust-tag {
+  background: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 2px 2px 4px rgba(0, 0, 0, 0.45),
+    inset -2px -2px 4px rgba(255, 255, 255, 0.05) !important;
+  color: #cbd5e1 !important;
+  border-radius: 999px !important;
+}
+
+.enterprise-app-root .showcase-metrics-ticker {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  padding: 1.1rem;
+  background: #1e293b !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 3px 3px 6px rgba(0, 0, 0, 0.55),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.05) !important;
+}
+
+.enterprise-app-root .showcase-metrics-ticker .ticker-val {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff !important;
+}
+
+.enterprise-app-root .showcase-metrics-ticker .ticker-lbl {
+  font-size: 0.65rem;
+  color: #94a3b8 !important;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.enterprise-app-root .ticker-divider {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Console Panel (Right Light Neumorphic Terminal) */
+.enterprise-app-root .auth-console-panel {
+  background: var(--neu-surface) !important;
+  padding: 3rem 2.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.enterprise-app-root .statutory-cert-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1.5rem;
+}
+
+.enterprise-app-root .auth-tabs-pill-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  background: var(--neu-bg) !important;
+  border: 1px solid rgba(203, 213, 225, 0.4) !important;
+  border-radius: var(--neu-radius-md) !important;
+  padding: 0.35rem !important;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--neu-inset) !important;
+}
+
+.enterprise-app-root .auth-tab-pill {
+  padding: 0.6rem 0.4rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  border: none !important;
+  border-radius: var(--neu-radius-sm) !important;
+  background: transparent !important;
+  color: var(--neu-muted) !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+
+.enterprise-app-root .auth-tab-pill:hover {
+  color: var(--neu-ink) !important;
+}
+
+.enterprise-app-root .auth-tab-pill.active {
+  background: var(--neu-surface) !important;
+  color: var(--neu-primary) !important;
+  border: 1px solid var(--neu-rim) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+}
+
+.enterprise-app-root .auth-alert-box {
+  padding: 0.75rem 1rem;
+  border-radius: var(--neu-radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--neu-extruded-sm);
+}
+
+.enterprise-app-root .auth-alert-box.alert-success {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border-left: 4px solid #10b981 !important;
+}
+.enterprise-app-root .auth-alert-box.alert-error {
+  background: #fef2f2 !important;
+  color: #991b1b !important;
+  border-left: 4px solid #ef4444 !important;
+}
+
+.enterprise-app-root .auth-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1.25rem 0;
+  color: var(--neu-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.enterprise-app-root .auth-divider::before,
+.enterprise-app-root .auth-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid rgba(203, 213, 225, 0.6);
+}
+.enterprise-app-root .auth-divider span {
+  padding: 0 0.75rem;
+}
+
+.enterprise-app-root .fast-access-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.enterprise-app-root .auth-footer-toggle {
+  text-align: center;
+  margin-top: 1.25rem;
+  font-size: 0.8rem;
+  color: var(--neu-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.enterprise-app-root .btn-text-link {
+  background: none;
+  border: none;
+  color: var(--neu-primary);
+  font-size: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.enterprise-app-root .btn-text-link:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   DESKTOP NEUMORPHIC COCKPIT LAYOUT (>= 1024px)
+   ========================================================================== */
+.ca-dashboard-viewport {
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--neu-bg);
+}
+
+.ca-desktop-sidebar {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 275px !important;
+  min-width: 275px !important;
+  height: calc(100vh - 32px) !important;
+  position: sticky !important;
+  top: 16px !important;
+  margin: 16px 0 16px 16px !important;
+  padding: 1.35rem 1.15rem !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-lg) !important;
+  box-shadow: var(--neu-extruded-sm) !important;
+  z-index: 100 !important;
+  flex-shrink: 0 !important;
+}
+
+.sidebar-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 1.15rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px dashed rgba(203, 213, 225, 0.7);
+}
+
+.sidebar-logo-icon,
+.mobile-logo-icon,
+.mobile-auth-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem;
+  border-radius: var(--neu-radius-sm);
+  background: var(--neu-surface);
+  border: 1px solid var(--neu-rim);
+  box-shadow: var(--neu-extruded-sm);
+}
+
+.sidebar-app-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--neu-ink);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.badge-ai-sm {
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
+  color: #ffffff !important;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+}
+
+.sidebar-app-tier {
+  font-size: 0.72rem;
+  color: var(--neu-primary);
+  font-weight: 700;
+}
+
+.sidebar-partner-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--neu-radius-md);
+  background: var(--neu-bg);
+  border: 1px solid rgba(203, 213, 225, 0.4);
+  box-shadow: var(--neu-inset);
+}
+
+.partner-avatar-ring {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 1.15rem;
+  background: linear-gradient(145deg, #3b82f6, #10b981);
+  box-shadow: var(--neu-extruded-sm);
+}
+
+.online-indicator-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 2px solid var(--neu-bg);
+}
+
+.partner-card-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.partner-name-text {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--neu-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.partner-firm-text {
+  font-size: 0.72rem;
+  color: var(--neu-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-frn {
+  margin-top: 0.25rem;
+  font-size: 0.66rem !important;
+  font-family: monospace;
+  color: var(--neu-primary) !important;
+}
+
+.sidebar-section-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--neu-muted);
+  margin: 0 0 0.55rem 0.25rem;
+  text-transform: uppercase;
+}
+
+.sidebar-client-selector {
+  position: relative !important;
+  cursor: pointer;
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--neu-radius-sm);
+  background: var(--neu-surface);
+  border: 1px solid var(--neu-rim);
+  box-shadow: var(--neu-extruded-sm);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.sidebar-client-selector:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--neu-extruded);
+  border-color: var(--neu-primary);
+}
+.sidebar-client-selector:focus-within {
+  border-color: var(--neu-primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+.sidebar-client-overlay-select {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  z-index: 30 !important;
+  -webkit-appearance: menulist !important;
+  appearance: menulist !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  font-size: 14px !important;
+}
+
+.mobile-client-select-overlay {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  z-index: 30 !important;
+  -webkit-appearance: menulist !important;
+  appearance: menulist !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+}
+
+.client-selector-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.selector-text-box {
+  flex: 1;
+  min-width: 0;
+}
+.selector-client-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--neu-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selector-client-gstin {
+  font-size: 0.68rem;
+  color: var(--neu-primary);
+}
+
+.sidebar-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.ca-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.72rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: var(--neu-radius-sm);
+  background: transparent;
+  color: var(--neu-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ca-sidebar-link i {
+  font-size: 1.15rem;
+}
+.ca-sidebar-link .nav-text {
+  flex: 1;
+}
+.ca-sidebar-link:hover {
+  background: var(--neu-surface);
+  color: var(--neu-ink);
+  border-color: var(--neu-rim);
+  box-shadow: var(--neu-extruded-xs);
+}
+.ca-sidebar-link.active {
+  color: var(--neu-primary);
+  background: var(--neu-bg);
+  border: 1px solid rgba(203, 213, 225, 0.45);
+  border-left: 3px solid var(--neu-primary) !important;
+  box-shadow: var(--neu-inset);
+  font-weight: 800;
+}
+.ca-sidebar-link.active i {
+  color: var(--neu-primary) !important;
+}
+
+.sidebar-telemetry-box {
+  margin-top: auto;
+  margin-bottom: 1rem;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-radius: var(--neu-radius-sm);
+  background: var(--neu-bg);
+  border: 1px solid rgba(203, 213, 225, 0.4);
+  box-shadow: var(--neu-inset);
+}
+.telemetry-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--neu-muted);
+  text-transform: uppercase;
+}
+.pulse-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+}
+.telemetry-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--neu-muted);
+}
+
+.sidebar-signout-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.72rem;
+  border: 1px solid var(--neu-rim);
+  border-radius: var(--neu-radius-sm);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--neu-rose);
+  background: var(--neu-convex);
+  box-shadow: var(--neu-extruded-sm);
+  transition: all 0.15s ease;
+}
+.sidebar-signout-btn i {
+  color: var(--neu-rose) !important;
+}
+.sidebar-signout-btn:active {
+  box-shadow: var(--neu-inset) !important;
+}
+
+/* Main Content Area: Scrolls independently while sidebar remains fixed */
+.ca-main-content-layout {
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.ca-cockpit-topbar {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  z-index: 90 !important;
+  margin: 0 !important;
+  padding: 0.85rem 1.75rem !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid var(--neu-rim) !important;
+  box-shadow: 0 2px 8px -2px rgba(148, 163, 184, 0.12) !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.ca-cockpit-topbar .topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+.desktop-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-shrink: 1;
+  min-width: 0;
+}
+.topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--neu-muted);
+  white-space: nowrap;
+}
+.crumb-client {
+  color: var(--neu-primary) !important;
+  font-weight: 800;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  vertical-align: middle;
+}
+.audit-period-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--neu-primary);
+  background: var(--neu-surface);
+  border: 1px solid var(--neu-rim);
+  box-shadow: var(--neu-extruded-xs);
+  white-space: nowrap;
+}
+.desktop-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.desktop-topbar-actions .mu-btn {
+  padding: 0.45rem 0.75rem !important;
+  font-size: 0.76rem !important;
+}
+
+/* In-grid PDF notice & Email notice styling */
+.enterprise-app-root .btn-pdf-grid,
+.enterprise-app-root .btn-mobile-pdf-notice {
+  background: linear-gradient(145deg, #ef4444, #dc2626) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border-radius: var(--neu-radius-sm) !important;
+  font-weight: 700 !important;
+  font-size: 0.72rem !important;
+  padding: 0.35rem 0.65rem !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3) !important;
+  transition: all 0.15s ease;
+}
+.enterprise-app-root .btn-email-grid,
+.enterprise-app-root .btn-mobile-email-notice {
+  background: #ffffff !important;
+  color: var(--neu-primary) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: var(--neu-radius-sm) !important;
+  font-weight: 700 !important;
+  font-size: 0.72rem !important;
+  padding: 0.35rem 0.65rem !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  box-shadow: var(--neu-extruded-xs) !important;
+  transition: all 0.15s ease;
+}
+.enterprise-app-root .btn-pdf-grid:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(220, 38, 38, 0.4) !important;
+}
+.enterprise-app-root .btn-email-grid:hover {
+  transform: translateY(-1px);
+  border-color: var(--neu-primary) !important;
+}
+
+.ca-main-content-layout .workspace-wrapper {
+  padding: 1.5rem 16px 2rem 16px;
+  max-width: none;
+}
+
+.enterprise-app-root .kpi-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.35rem;
+  margin-bottom: 1.75rem;
+}
+
+/* Table Styling for Neumorphic Audit Sheet */
+.enterprise-app-root .recon-grid-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.5rem;
+}
+.enterprise-app-root .recon-grid-table th {
+  padding: 0.75rem 1rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--neu-muted);
+  background: transparent;
+  border-bottom: 1px solid rgba(203, 213, 225, 0.6);
+}
+.enterprise-app-root .recon-grid-table td {
+  padding: 0.85rem 1rem;
+  font-size: 0.84rem;
+  color: var(--neu-ink);
+  background: var(--neu-surface);
+  border-top: 1px solid var(--neu-rim);
+  border-bottom: 1px solid var(--neu-rim);
+  transition: all 0.15s ease;
+}
+.enterprise-app-root .recon-grid-table tr td:first-child {
+  border-left: 1px solid var(--neu-rim);
+  border-top-left-radius: var(--neu-radius-sm);
+  border-bottom-left-radius: var(--neu-radius-sm);
+}
+.enterprise-app-root .recon-grid-table tr td:last-child {
+  border-right: 1px solid var(--neu-rim);
+  border-top-right-radius: var(--neu-radius-sm);
+  border-bottom-right-radius: var(--neu-radius-sm);
+}
+.enterprise-app-root .recon-grid-table tr:hover td {
+  box-shadow:
+    3px 3px 8px var(--neu-dark),
+    -3px -3px 8px var(--neu-light);
+  transform: translateY(-1px);
+}
+
+/* Desktop hides mobile-only pieces */
+.mobile-topbar-brand,
+.mobile-quick-action-strip,
+.ca-mobile-bottom-nav,
+.auth-mobile-header {
+  display: none;
+}
+.mobile-discrepancy-feed {
+  display: none !important;
+}
+.enterprise-app-root .enterprise-nav-tabs {
+  display: none !important;
+}
+.enterprise-app-root .executive-top-navbar {
+  display: none !important;
+}
+
+.enterprise-app-root .enterprise-desktop-footer {
+  background: transparent !important;
+  border: none !important;
+  color: var(--neu-muted) !important;
+  padding: 1.25rem 0;
+  font-size: 0.75rem;
+}
+
+/* ==========================================================================
+   NEUMORPHIC OVERLAYS & MODALS
+   ========================================================================== */
+.enterprise-app-root .modern-ca-loader-overlay {
+  background: rgba(240, 243, 248, 0.82) !important;
+  backdrop-filter: blur(8px) !important;
+}
+.enterprise-app-root .modern-loader-modal,
+.enterprise-app-root .scanner-modal-box,
+.enterprise-app-root .review-modal-box {
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: 28px !important;
+  box-shadow:
+    14px 14px 28px var(--neu-dark-deep),
+    -14px -14px 28px var(--neu-light) !important;
+  color: var(--neu-ink) !important;
+}
+.enterprise-app-root .loader-title {
+  color: var(--neu-ink) !important;
+  font-weight: 800;
+}
+.enterprise-app-root .loader-subtitle,
+.enterprise-app-root .loader-statutory-footnote {
+  color: var(--neu-muted) !important;
+}
+
+.enterprise-app-root .modern-floating-toast {
+  background: var(--neu-surface) !important;
+  border: 1px solid var(--neu-rim) !important;
+  border-radius: 20px !important;
+  box-shadow:
+    8px 8px 18px var(--neu-dark-deep),
+    -8px -8px 18px var(--neu-light) !important;
+}
+.enterprise-app-root .toast-body-text {
+  color: var(--neu-ink) !important;
+}
+.enterprise-app-root .toast-close-btn {
+  color: var(--neu-muted) !important;
+}
+.enterprise-app-root .toast-close-btn:hover {
+  color: var(--neu-ink) !important;
+}
+
+/* Responsive adjustments */
+@media (min-width: 1024px) and (max-width: 1360px) {
+  .desktop-topbar-actions .mu-btn span { display: none; }
+  .desktop-topbar-actions .mu-btn { padding: 0.6rem 0.75rem !important; }
+  .enterprise-app-root .kpi-metrics-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ==========================================================================
+   LIGHT-COLOR NEUMORPHIC MOBILE COMPANION LAYOUT (< 1024px)
+   ========================================================================== */
+@media (max-width: 1400px) and (min-width: 1024px) {
+  .ca-cockpit-topbar {
+    padding: 0.75rem 1rem !important;
+  }
+  .desktop-topbar-actions .mu-btn {
+    padding: 0.4rem 0.6rem !important;
+    font-size: 0.74rem !important;
+  }
+  .crumb-station, .audit-period-tag {
+    font-size: 0.72rem !important;
+  }
+  .crumb-client {
+    max-width: 160px !important;
+  }
+}
+
+@media (max-width: 1200px) and (min-width: 1024px) {
+  .desktop-topbar-actions .btn-action-email-client span,
+  .desktop-topbar-actions .btn-action-export span {
+    display: none;
+  }
+  .desktop-topbar-actions .btn-action-email-client,
+  .desktop-topbar-actions .btn-action-export {
+    padding: 0.45rem 0.65rem !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .ca-desktop-sidebar {
+    display: none !important;
+  }
+
+  .ca-dashboard-viewport {
+    flex-direction: column;
+    padding-bottom: 96px;
+  }
+
+  .ca-cockpit-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--neu-rim) !important;
+    background: #ffffff !important;
+    padding: 0.65rem 0.95rem !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+    z-index: 100 !important;
+  }
+
+  .desktop-topbar-left,
+  .desktop-topbar-actions {
+    display: none !important;
+  }
+
+  .mobile-topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+  }
+  .mobile-brand-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--neu-ink);
+    white-space: nowrap;
+  }
+  .mobile-client-chip {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 150px;
+    padding: 0.4rem 0.7rem;
+    border-radius: var(--neu-radius-sm);
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--neu-ink);
+    background: var(--neu-surface);
+    border: 1px solid var(--neu-rim);
+    box-shadow: var(--neu-extruded-xs);
+    cursor: pointer;
+  }
+  .client-short-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-quick-scan-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: var(--neu-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    color: #ffffff;
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    box-shadow: var(--neu-extruded-sm);
+    cursor: pointer;
+  }
+
+  .ca-main-content-layout .workspace-wrapper {
+    padding: 1rem 0.9rem 1.5rem 0.9rem !important;
+  }
+
+  .mobile-quick-action-strip {
+    display: flex !important;
+    gap: 0.65rem;
+    overflow-x: auto;
+    padding: 0.35rem 0.25rem 1rem 0.25rem;
+    margin-bottom: 0.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .mobile-quick-action-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .enterprise-app-root .quick-chip-btn {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.65rem 1rem;
+    border-radius: 999px !important;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    box-shadow: var(--neu-extruded-sm) !important;
+  }
+
+  .enterprise-app-root .kpi-metrics-row {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.85rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+  .enterprise-app-root .kpi-metric-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.95rem 0.85rem !important;
+    border-radius: 18px !important;
+  }
+  .enterprise-app-root .kpi-icon-wrap {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .enterprise-app-root .kpi-label {
+    font-size: 0.62rem !important;
+  }
+  .enterprise-app-root .kpi-value {
+    font-size: 1.15rem !important;
+  }
+  .enterprise-app-root .kpi-subtext {
+    font-size: 0.64rem !important;
+  }
+
+  /* Mobile discrepancy feed */
+  .mobile-discrepancy-feed {
+    display: revert !important;
+    margin-bottom: 1.25rem;
+  }
+  .mobile-discrepancy-feed[style*="none"] {
+    display: none !important;
+  }
+  .mobile-feed-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+  .feed-title-block {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .feed-pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--neu-rose);
+  }
+  .feed-title-text {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--neu-ink);
+  }
+  .btn-batch-notice-mobile {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.8rem;
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .mobile-cards-mount {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .enterprise-app-root .mobile-invoice-card {
+    padding: 1rem !important;
+    border-radius: 18px !important;
+    box-shadow: var(--neu-extruded-sm) !important;
+  }
+  .mobile-invoice-card.card-discrepancy {
+    border-left: 4px solid var(--neu-rose) !important;
+  }
+  .mobile-invoice-card.card-matched {
+    border-left: 4px solid var(--neu-emerald) !important;
+  }
+  .mobile-inv-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+  }
+  .vendor-name-title {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: var(--neu-ink);
+    line-height: 1.25;
+  }
+  .vendor-gstin {
+    font-size: 0.68rem;
+    color: var(--neu-primary);
+  }
+  .mobile-inv-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    padding: 0.65rem;
+    margin-bottom: 0.7rem;
+    border-radius: 12px;
+    background: var(--neu-bg);
+    border: 1px solid rgba(203, 213, 225, 0.4);
+    box-shadow: var(--neu-inset);
+  }
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+  }
+  .meta-label {
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: var(--neu-muted);
+  }
+  .meta-val {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--neu-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-inv-bottom-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .statutory-itc-tag {
+    display: flex;
+    flex-direction: column;
+  }
+  .itc-label {
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--neu-muted);
+  }
+  .itc-amount {
+    font-size: 0.98rem;
+    font-weight: 800;
+  }
+  .strip-warn .itc-amount {
+    color: var(--neu-rose);
+  }
+  .strip-ok .itc-amount {
+    color: var(--neu-emerald);
+  }
+  .btn-mobile-wa-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .pill-ready-3b {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--neu-emerald);
+    background: var(--neu-surface);
+    border: 1px solid var(--neu-rim);
+    box-shadow: var(--neu-extruded-xs);
+  }
+  .mobile-empty-cards {
+    text-align: center;
+    padding: 1rem;
+    color: var(--neu-muted);
+    font-size: 0.8rem;
+  }
+  .mobile-table-hint {
+    margin-top: 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--neu-muted);
+  }
+
+  .enterprise-app-root .audit-sheet-surface {
+    padding: 1rem !important;
+    border-radius: 18px !important;
+    overflow-x: auto;
+  }
+
+  /* Floating Light-Neumorphic Bottom Navigation Bar */
+  .ca-mobile-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    height: 68px;
+    z-index: 9999;
+    align-items: center;
+    justify-content: space-around;
+    border-radius: 22px;
+    background: var(--neu-surface);
+    border: 1px solid var(--neu-rim);
+    box-shadow:
+      6px 6px 16px var(--neu-dark-deep),
+      -6px -6px 16px var(--neu-light);
+  }
+  .ca-mobile-bottom-nav .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.4rem 0.55rem;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--neu-muted);
+    font-size: 0.64rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ca-mobile-bottom-nav .mobile-nav-item i {
+    font-size: 1.25rem;
+  }
+  .ca-mobile-bottom-nav .mobile-nav-item.tab-active {
+    color: var(--neu-primary) !important;
+    background: var(--neu-bg);
+    border: 1px solid rgba(203, 213, 225, 0.4);
+    box-shadow: var(--neu-inset);
+  }
+  .ca-mobile-bottom-nav .mobile-nav-item.tab-active i {
+    color: var(--neu-primary) !important;
+  }
+  .ca-mobile-bottom-nav .mobile-nav-signout,
+  .ca-mobile-bottom-nav .mobile-nav-signout i {
+    color: var(--neu-rose) !important;
+  }
+  .mobile-nav-center-scan {
+    margin-top: -28px;
+  }
+  .center-scan-circle {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    border: 3px solid var(--neu-bg);
+    box-shadow:
+      5px 5px 12px rgba(37, 99, 235, 0.4),
+      -4px -4px 10px var(--neu-light);
+  }
+  .center-scan-circle i {
+    font-size: 1.4rem;
+    color: #ffffff !important;
+  }
+
+  /* Auth portal mobile adjustments */
+  .enterprise-app-root .ca-auth-portal-viewport {
+    padding: 1.25rem 0.9rem !important;
+    align-items: flex-start !important;
+  }
+  .enterprise-app-root .auth-station-hero-card {
+    display: block !important;
+    max-width: 460px !important;
+    padding: 1.5rem 1.15rem !important;
+    border-radius: 24px !important;
+  }
+  .auth-showcase-panel {
+    display: none !important;
+  }
+  .auth-console-panel {
+    padding: 0 !important;
+  }
+  .auth-mobile-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .mobile-auth-title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .mobile-auth-sub {
+    margin: 0.15rem 0 0 0;
+    font-size: 0.74rem;
+  }
+  .enterprise-app-root .statutory-cert-strip {
+    display: none !important;
+  }
+  .enterprise-app-root .auth-tabs-pill-nav {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .enterprise-app-root .modern-floating-toast {
+    left: 1rem;
+    right: 1rem;
+    bottom: 96px;
+    max-width: none;
+  }
+  .enterprise-app-root .enterprise-desktop-footer {
+    display: none !important;
+  }
 }
 </style>

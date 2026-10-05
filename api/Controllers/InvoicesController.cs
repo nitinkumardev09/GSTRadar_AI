@@ -13,13 +13,13 @@ public class InvoicesController : ControllerBase
 {
     private readonly GSTRadarDbContext _db;
     private readonly IReconEngine _reconEngine;
-    private readonly IWhatsAppService _whatsAppService;
+    private readonly INoticeService _noticeService;
 
-    public InvoicesController(GSTRadarDbContext db, IReconEngine reconEngine, IWhatsAppService whatsAppService)
+    public InvoicesController(GSTRadarDbContext db, IReconEngine reconEngine, INoticeService noticeService)
     {
         _db = db;
         _reconEngine = reconEngine;
-        _whatsAppService = whatsAppService;
+        _noticeService = noticeService;
     }
 
     [HttpGet]
@@ -92,11 +92,10 @@ public class InvoicesController : ControllerBase
     {
         var outcome = _reconEngine.Evaluate(req.TaxableValue, req.TotalTax, req.PortalTaxable, req.PortalTax);
         
-        string waUrl = string.Empty;
-        if (outcome.BlockedItc > 0 && !string.IsNullOrWhiteSpace(req.VendorPhone))
+        string noticeText = string.Empty;
+        if (outcome.BlockedItc > 0)
         {
-            waUrl = _whatsAppService.GenerateDeficiencyNoticeUrl(
-                req.VendorPhone,
+            noticeText = _noticeService.GenerateDeficiencyNoticeText(
                 req.VendorName,
                 req.InvoiceNumber,
                 outcome.BlockedItc
@@ -167,7 +166,8 @@ public class InvoicesController : ControllerBase
             status = outcome.Status.ToString(),
             blockedItc = outcome.BlockedItc,
             notes = outcome.Notes,
-            whatsappUrl = waUrl
+            noticeText = noticeText,
+            noticeAvailable = outcome.BlockedItc > 0
         });
     }
 }

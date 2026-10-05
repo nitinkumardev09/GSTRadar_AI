@@ -16,20 +16,20 @@ public class ReconController : ControllerBase
     private readonly IReconEngine _reconEngine;
     private readonly IGstr2bParserService _parser;
     private readonly IPurchaseRegisterParserService _purchaseParser;
-    private readonly IWhatsAppService _whatsAppService;
+    private readonly INoticeService _noticeService;
 
     public ReconController(
         GSTRadarDbContext db,
         IReconEngine reconEngine,
         IGstr2bParserService parser,
         IPurchaseRegisterParserService purchaseParser,
-        IWhatsAppService whatsAppService)
+        INoticeService noticeService)
     {
         _db = db;
         _reconEngine = reconEngine;
         _parser = parser;
         _purchaseParser = purchaseParser;
-        _whatsAppService = whatsAppService;
+        _noticeService = noticeService;
     }
 
     /// <summary>
@@ -378,8 +378,15 @@ public class ReconController : ControllerBase
                 disc.NoticeStatus = NoticeStatus.SENT;
                 dispatchedCount++;
 
-                string waUrl = _whatsAppService.GenerateDeficiencyNoticeUrl(
-                    inv.VendorPhone,
+                var noticeSummary = _noticeService.GenerateStatutoryNoticeSummary(
+                    inv.VendorName,
+                    inv.VendorGstin,
+                    inv.InvoiceNumber,
+                    disc.BlockedItc,
+                    client?.LegalName ?? "Our Client Firm"
+                );
+
+                string noticeText = _noticeService.GenerateDeficiencyNoticeText(
                     inv.VendorName,
                     inv.InvoiceNumber,
                     disc.BlockedItc,
@@ -393,8 +400,9 @@ public class ReconController : ControllerBase
                     vendorPhone = inv.VendorPhone,
                     invoiceNumber = inv.InvoiceNumber,
                     blockedItc = disc.BlockedItc,
-                    whatsAppUrl = waUrl,
-                    status = "SENT"
+                    noticeText = noticeText,
+                    noticeSummary = noticeSummary,
+                    status = "READY_FOR_DISPATCH"
                 });
             }
         }
@@ -404,8 +412,8 @@ public class ReconController : ControllerBase
             _db.AuditLogs.Add(new AuditLog
             {
                 ClientId = targetClientId,
-                Action = "BATCH_WHATSAPP_NOTICES_DISPATCHED",
-                Details = $"Bulk Section 16(2)(aa) deficiency notices dispatched to {dispatchedCount} non-compliant vendors.",
+                Action = "BATCH_STATUTORY_NOTICES_GENERATED",
+                Details = $"Bulk Section 16(2)(aa) deficiency notices compiled for {dispatchedCount} non-compliant vendors (PDF/Email export).",
                 CreatedAt = DateTime.UtcNow
             });
 
