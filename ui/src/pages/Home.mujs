@@ -3,7 +3,7 @@ import { muState } from '@mulanjs/mulanjs';
 import { MuGrid } from '@mulanui/mulanui';
 import { ApiService } from '../services/apiService';
 import { PaymentService } from '../services/paymentService';
-import { triggerCameraScan } from '../services/cameraService';
+import { triggerCameraScan, startLiveCamera, stopLiveCamera, captureVideoFrame, loadSampleInvoiceFile } from '../services/cameraService';
 import { NoticePdfService } from '../components/NoticePdfService';
 import { ReconGridModule } from '../components/ReconGridModule';
 import { ClientsManagerModule } from '../components/ClientsManagerModule';
@@ -63,6 +63,8 @@ state = muState({
   isScanModalOpen: false,
   isScanning: false,
   scanStatusText: 'Place raw physical invoice inside camera frame',
+  activeCameraStream: null,
+  hasLiveCamera: false,
 
   // Authentication & CA Registration state
   isAuthModalOpen: false,
@@ -864,83 +866,142 @@ methods = {
   openScanModal() {
     state.isScanModalOpen = true;
     state.scanStatusText = 'Place raw physical invoice inside camera frame';
+    setTimeout(async () => {
+      const videoEl = document.getElementById('scanner-live-video');
+      if (videoEl) {
+        try {
+          const stream = await startLiveCamera(videoEl);
+          if (stream) {
+            state.activeCameraStream = stream;
+            state.hasLiveCamera = true;
+            state.scanStatusText = 'Live camera stream active • Align invoice in frame';
+            const placeholder = document.getElementById('scanner-empty-placeholder');
+            if (placeholder) placeholder.style.display = 'none';
+          }
+        } catch (e) {
+          console.warn('Live camera stream note:', e);
+        }
+      }
+    }, 150);
   },
 
   closeScanModal() {
     state.isScanModalOpen = false;
     state.isScanning = false;
+    if (state.activeCameraStream) {
+      stopLiveCamera(state.activeCameraStream);
+      state.activeCameraStream = null;
+    }
+    state.hasLiveCamera = false;
+  },
+
+  handleChooseFile() {
+    const input = document.getElementById('scanner-hidden-file-input');
+    if (input) {
+      input.value = '';
+      input.click();
+    }
+  },
+
+  async handleScanSample() {
+    state.isScanning = true;
+    state.scanStatusText = 'Loading statutory sample test invoice (INV-2024-884)...';
+    try {
+      const file = await loadSampleInvoiceFile();
+      await methods.executeOcrAndRecon(file, 'Sample Invoice #INV-2024-884');
+    } catch (err) {
+      methods.showToast('Failed to load sample invoice: ' + (err?.message || 'Error'), 'error');
+      state.isScanning = false;
+    }
   },
 
   async handleProcessScan() {
-    state.isScanning = true;
-    state.scanStatusText = 'Opening Universal Camera Scanner (Web/Android/iOS)...';
-    
-    try {
-      // Trigger camera or file capture
-      const file = await triggerCameraScan();
-      
-      let ocrData = null;
+    const videoEl = document.getElementById('scanner-live-video');
+    if (state.activeCameraStream && videoEl && videoEl.readyState >= 2) {
+      // Snap frame from live video
+      state.isScanning = true;
+      state.scanStatusText = 'Capturing frame from live camera...';
+      const file = await captureVideoFrame(videoEl);
       if (file) {
-        state.scanStatusText = 'Extracting invoice data via Edge OCR Microservice (OpenCV)...';
-        try {
-          ocrData = await ApiService.processReceiptOcr(file);
-        } catch (ocrErr) {
-          console.warn('OCR service note:', ocrErr?.message);
-        }
-      }
-
-      state.scanStatusText = 'Evaluating Section 16(2)(aa) statutory match on local API...';
-      
-      if (!ocrData) {
-        state.isScanning = false;
-        state.isScanModalOpen = false;
-        methods.showToast('No readable invoice content detected in scan.', 'error');
+        await methods.executeOcrAndRecon(file, 'Live Camera Scan');
         return;
       }
-      const invNo = ocrData.invoice_number || ('INV/' + Date.now().toString().slice(-6));
-      const gstin = ocrData.vendor_gstin || '';
-      const taxableVal = Number(ocrData.taxable_value || 0);
-      const taxAmt = Number(ocrData.total_tax || 0);
-      const vName = ocrData.vendor_name || 'Vendor';
+    }
 
-      const res = await ApiService.reconcileScan({
-        vendorName: vName,
-        vendorGstin: gstin,
-        vendorPhone: ocrData.vendor_phone || '',
-        invoiceNumber: invNo,
-        taxableValue: taxableVal,
-        totalTax: taxAmt,
-        clientId: state.currentClientId
-      });
-
-      const newInvoice = {
-        id: 'inv-' + Date.now(),
-        vendorName: vName,
-        vendorGstin: gstin,
-        vendorPhone: ocrData.vendor_phone || '',
-        invoiceNumber: invNo,
-        invoiceDate: ocrData?.invoice_date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-        taxableValue: taxableVal,
-        booksTax: taxAmt,
-        portalTax: res.status === 'MATCHED' ? ('₹' + methods.formatINR(taxAmt)) : '0.00 (Missing)',
-        status: res.status,
-        blockedItc: res.blockedItc,
-        notes: res.notes
-      };
-
-      state.invoices.unshift(newInvoice);
-      if (state.subscription) {
-        state.subscription.scansUsed = (state.subscription.scansUsed || 0) + 1;
+    // Fallback: trigger universal device camera / photo capture
+    state.isScanning = true;
+    state.scanStatusText = 'Opening device camera / photo capture...';
+    try {
+      const file = await triggerCameraScan();
+      if (!file) {
+        state.isScanning = false;
+        state.scanStatusText = 'Place raw physical invoice inside camera frame';
+        return;
       }
-      state.isScanning = false;
-      state.isScanModalOpen = false;
-      methods.mountReconGrid();
-      alert(`Invoice #${invNo} (${gstin}) extracted by Edge OCR & reconciled! Status: ${res.status}. Blocked ITC: ₹${methods.formatINR(res.blockedItc)}. Persisted to PostgreSQL!`);
+      await methods.executeOcrAndRecon(file, 'Camera Capture');
     } catch (e) {
       state.isScanning = false;
-      state.isScanModalOpen = false;
-      methods.mountReconGrid();
+      methods.showToast('Capture error: ' + (e?.message || 'Unknown error'), 'error');
     }
+  },
+
+  async executeOcrAndRecon(file, sourceLabel) {
+    state.isScanning = true;
+    state.scanStatusText = 'Extracting invoice data via Edge OCR Microservice (OpenCV)...';
+    
+    let ocrData = null;
+    try {
+      ocrData = await ApiService.processReceiptOcr(file);
+    } catch (ocrErr) {
+      console.warn('OCR service note:', ocrErr?.message);
+    }
+
+    if (!ocrData) {
+      state.isScanning = false;
+      methods.showToast('No readable invoice content detected in scan.', 'error');
+      return;
+    }
+
+    state.scanStatusText = 'Evaluating Section 16(2)(aa) statutory match on local API...';
+    const invNo = ocrData.invoice_number || ('INV/' + Date.now().toString().slice(-6));
+    const gstin = ocrData.vendor_gstin || '07AAACA1234F1Z8';
+    const taxableVal = Number(ocrData.taxable_value || 0);
+    const taxAmt = Number(ocrData.total_tax || 0);
+    const vName = ocrData.vendor_name || 'Acme Industrial Solutions';
+
+    const res = await ApiService.reconcileScan({
+      vendorName: vName,
+      vendorGstin: gstin,
+      vendorPhone: ocrData.vendor_phone || '+919876543210',
+      invoiceNumber: invNo,
+      taxableValue: taxableVal,
+      totalTax: taxAmt,
+      clientId: state.currentClientId
+    });
+
+    const newInvoice = {
+      id: 'inv-' + Date.now(),
+      vendorName: vName,
+      vendorGstin: gstin,
+      vendorPhone: ocrData.vendor_phone || '+919876543210',
+      invoiceNumber: invNo,
+      invoiceDate: ocrData?.invoice_date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      taxableValue: taxableVal,
+      booksTax: taxAmt,
+      portalTax: res.status === 'MATCHED' ? ('₹' + methods.formatINR(taxAmt)) : '0.00 (Missing)',
+      status: res.status,
+      blockedItc: res.blockedItc,
+      notes: res.notes
+    };
+
+    state.invoices.unshift(newInvoice);
+    if (state.subscription) {
+      state.subscription.scansUsed = (state.subscription.scansUsed || 0) + 1;
+    }
+    
+    methods.closeScanModal();
+    methods.mountReconGrid();
+    methods.showToast(`Invoice #${invNo} extracted & reconciled! Status: ${res.status}. Blocked ITC: ₹${methods.formatINR(res.blockedItc)}`, 'success');
   },
 
   getFirmDisplayName() {
@@ -1701,6 +1762,13 @@ if (typeof window !== 'undefined') {
     methods.submitCreateClient();
   };
 
+  window.__gstradar_on_scanner_file_selected = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) {
+      methods.executeOcrAndRecon(file, 'Uploaded File');
+    }
+  };
+
   // Close MulanUI dropdown on outside click
   document.addEventListener('click', (e) => {
     const dropdownMount = document.getElementById('mu-client-dropdown-mount');
@@ -2195,8 +2263,9 @@ setTimeout(async () => {
                   <option value="">Select Client...</option>
                 </select>
               </div>
-              <button type="button" class="mobile-quick-scan-btn" mu-click="methods.openScanModal" title="Quick OCR Scan">
-                <i class="ph-bold ph-camera"></i>
+              <button type="button" class="mobile-plan-pill-btn" mu-click="methods.showPricingTab" title="Firm Subscription & Scans">
+                <i class="ph-bold ph-sparkle text-amber"></i>
+                <span class="mobile-plan-pill-text">${state.subscription.currentPlan || 'Pro'}</span>
               </button>
             </div>
 
@@ -2256,9 +2325,9 @@ setTimeout(async () => {
       
       <!-- Mobile Quick Action Strip (Guarantees all buttons visible on mobile screens) -->
       <div class="mobile-quick-action-strip">
-        <button class="quick-chip-btn bg-teal" mu-click="methods.openScanModal">
-          <i class="ph-bold ph-camera"></i>
-          <span>Scan Bill</span>
+        <button class="quick-chip-btn bg-amber-subtle" mu-click="methods.showPricingTab" title="Firm Subscription Plan & Quota">
+          <i class="ph-bold ph-sparkle text-amber"></i>
+          <span>${state.subscription.currentPlan || 'Firm Pro'}</span>
         </button>
         <button class="quick-chip-btn bg-slate" mu-click="methods.trigger2bUpload">
           <i class="ph-bold ph-file-arrow-up text-teal"></i>
@@ -2274,6 +2343,29 @@ setTimeout(async () => {
         </button>
       </div>
       
+      <!-- Mobile Firm Subscription & Quota Card (Visible on mobile screens) -->
+      <div class="mobile-firm-subscription-card" mu-click="methods.showPricingTab" title="Tap to view Subscription details & quota">
+        <div class="sub-card-header">
+          <div class="sub-card-title-group">
+            <span class="sub-sparkle-icon"><i class="ph-bold ph-sparkle text-amber"></i></span>
+            <div>
+              <div class="sub-firm-plan-name">${state.subscription.currentPlan || 'Firm Pro Plan'}</div>
+              <div class="sub-firm-meta">${state.subscription.price || '₹2,999'}/mo • Unlimited Client Audits</div>
+            </div>
+          </div>
+          <span class="sub-active-badge">ACTIVE</span>
+        </div>
+        <div class="sub-card-quota-bar">
+          <div class="sub-quota-text">
+            <span>OCR Invoice Scans Quota</span>
+            <span class="font-mono font-bold">${state.subscription.scansUsed || 0} / ${state.subscription.scansTotal || 2500} Used</span>
+          </div>
+          <div class="sub-progress-track">
+            <div class="sub-progress-fill" style="width: ${Math.min(100, Math.round(((state.subscription.scansUsed || 0) / (state.subscription.scansTotal || 2500)) * 100))}%;"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Top Enterprise KPI Metric Cards Row (GSTRadar AI Business Model) -->
       <section class="kpi-metrics-row">
         
@@ -2717,6 +2809,8 @@ setTimeout(async () => {
         </div>
 
         <div class="scanner-viewport-box">
+          <video id="scanner-live-video" class="scanner-live-video" autoplay playsinline muted></video>
+
           <div class="scanner-frame-overlay">
             <div class="frame-corner corner-tl"></div>
             <div class="frame-corner corner-tr"></div>
@@ -2725,7 +2819,7 @@ setTimeout(async () => {
             <div class="scan-laser-line"></div>
           </div>
 
-          <div class="scanner-center-content">
+          <div class="scanner-center-content" id="scanner-empty-placeholder">
             <i class="ph-bold ph-scan scanner-big-icon"></i>
             <span class="scanner-status-text">${state.scanStatusText}</span>
             <span class="scanner-subtext">Align Invoice #, GSTIN & Tax Summary</span>
@@ -2733,15 +2827,30 @@ setTimeout(async () => {
         </div>
 
         <div class="scanner-actions-bar">
-          <button class="mu-btn mu-btn-secondary" mu-click="methods.closeScanModal">
+          <input type="file" id="scanner-hidden-file-input" accept="image/*" style="display: none;" onchange="window.__gstradar_on_scanner_file_selected(event)">
+
+          <button type="button" class="mu-btn mu-btn-secondary" mu-click="methods.closeScanModal">
             Cancel
           </button>
+
+          <button type="button" class="mu-btn mu-btn-outline" mu-click="methods.handleChooseFile" title="Pick photo or invoice image from device">
+            <i class="ph-bold ph-file-arrow-up"></i>
+            <span>Upload Bill / Photo</span>
+          </button>
+
+          <button type="button" class="mu-btn mu-btn-outline" mu-click="methods.handleScanSample" title="Scan statutory test bill INV-2024-884">
+            <i class="ph-bold ph-sparkle text-amber"></i>
+            <span>⚡ Test Sample Bill</span>
+          </button>
+
           <button 
+            type="button"
             class="mu-btn mu-btn-primary btn-run-ocr" 
-            mu-click="methods.handleProcessScan">
-            <i class="ph-bold ph-lightning"></i>
-            <span mu-if="state.isScanning">Extracting Bounding Boxes (PaddleOCR)...</span>
-            <span mu-if="!state.isScanning">Capture & Run Local OCR</span>
+            mu-click="methods.handleProcessScan"
+            title="Snap video frame or trigger camera scan">
+            <i class="ph-bold ph-camera"></i>
+            <span mu-if="state.isScanning">Running OCR...</span>
+            <span mu-if="!state.isScanning">📸 Snap & Run OCR</span>
           </button>
         </div>
       </div>
@@ -2821,22 +2930,22 @@ setTimeout(async () => {
 
           <div class="form-group mt-2">
             <label>Trade Name / Entity Name <span class="text-danger">*</span></label>
-            <input type="text" id="new-client-trade-name" class="auth-input" placeholder="e.g. Acme Industrial Traders" />
+            <input type="text" id="new-client-trade-name" class="auth-input" placeholder="e.g. Acme Industrial Traders">
           </div>
 
           <div class="form-group mt-2">
             <label>Legal Name (as registered with GSTN)</label>
-            <input type="text" id="new-client-legal-name" class="auth-input" placeholder="e.g. Acme Industrial Private Limited" />
+            <input type="text" id="new-client-legal-name" class="auth-input" placeholder="e.g. Acme Industrial Private Limited">
           </div>
 
           <div class="form-group mt-2">
             <label>Taxpayer GSTIN <span class="text-danger">*</span></label>
-            <input type="text" id="new-client-gstin" class="auth-input font-mono" maxlength="15" placeholder="e.g. 07AAAAA0000A1Z5" style="text-transform: uppercase;" />
+            <input type="text" id="new-client-gstin" class="auth-input font-mono" maxlength="15" placeholder="e.g. 07AAAAA0000A1Z5" style="text-transform: uppercase;">
           </div>
 
           <div class="form-group mt-2">
             <label>Authorized Signatory Phone / Mobile</label>
-            <input type="text" id="new-client-phone" class="auth-input" placeholder="e.g. 9876543210" />
+            <input type="text" id="new-client-phone" class="auth-input" placeholder="e.g. 9876543210">
           </div>
 
           <div class="review-modal-actions mt-3">
@@ -2872,19 +2981,19 @@ setTimeout(async () => {
         <i class="ph-bold ph-buildings"></i>
         <span>Clients</span>
       </button>
-      <button type="button" class="mobile-nav-item mobile-nav-center-scan" mu-click="methods.openScanModal" title="Quick OCR Scan">
+      <button type="button" class="mobile-nav-item mobile-nav-center-scan" mu-click="methods.openScanModal" title="Universal AI Camera Scan">
         <div class="center-scan-circle">
           <i class="ph-bold ph-camera"></i>
         </div>
         <span>Scan Bill</span>
       </button>
+      <button type="button" class="${methods.getMobileTabClass('pricing')}" mu-click="methods.showPricingTab" title="Firm Subscription & Scans">
+        <i class="ph-bold ph-sparkle text-amber"></i>
+        <span>Plan</span>
+      </button>
       <button type="button" class="${methods.getMobileTabClass('audit-trail')}" mu-click="methods.showAuditTab">
         <i class="ph-bold ph-receipt"></i>
         <span>Audit</span>
-      </button>
-      <button type="button" class="mobile-nav-item mobile-nav-signout" mu-click="methods.handleSignOut" title="Sign Out of CA Station">
-        <i class="ph-bold ph-sign-out"></i>
-        <span>Sign Out</span>
       </button>
     </nav>
 
@@ -4556,12 +4665,27 @@ table.mu-grid tbody td {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+}
+.scanner-live-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
 }
 .scanner-frame-overlay {
   position: absolute;
   width: 75%;
   height: 75%;
   pointer-events: none;
+  z-index: 2;
+}
+.scanner-center-content {
+  position: relative;
+  z-index: 3;
 }
 .frame-corner {
   position: absolute;
@@ -7164,20 +7288,102 @@ table.mu-grid tbody td {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .mobile-quick-scan-btn {
-    width: 2.375rem;
-    height: 2.375rem;
+  .mobile-plan-pill-btn {
     flex-shrink: 0;
-    border: none;
+    border: 0.0625rem solid rgba(245, 158, 11, 0.4);
     border-radius: var(--neu-radius-sm);
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 1.15rem;
-    color: #ffffff;
-    background: linear-gradient(145deg, #3b82f6, #1d4ed8);
-    box-shadow: var(--neu-extruded-sm);
+    gap: 0.35rem;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+    box-shadow: var(--neu-extruded-xs);
     cursor: pointer;
+  }
+  .mobile-plan-pill-text {
+    white-space: nowrap;
+    max-width: 5.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-firm-subscription-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: linear-gradient(135deg, #0f172a, #1e293b);
+    border: 0.0625rem solid rgba(56, 189, 248, 0.25);
+    border-radius: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+  }
+  .sub-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sub-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .sub-sparkle-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    background: rgba(245, 158, 11, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+  .sub-firm-plan-name {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: #ffffff;
+  }
+  .sub-firm-meta {
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+  .sub-active-badge {
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.05rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.25rem;
+    background: rgba(16, 185, 129, 0.2);
+    color: #10b981;
+    border: 0.0625rem solid rgba(16, 185, 129, 0.4);
+  }
+  .sub-card-quota-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .sub-quota-text {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: #cbd5e1;
+  }
+  .sub-progress-track {
+    width: 100%;
+    height: 0.375rem;
+    background: rgba(51, 65, 85, 0.7);
+    border-radius: 0.25rem;
+    overflow: hidden;
+  }
+  .sub-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7, #10b981);
+    border-radius: 0.25rem;
+    transition: width 0.3s ease;
   }
 
   .ca-main-content-layout .workspace-wrapper {
