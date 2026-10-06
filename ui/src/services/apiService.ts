@@ -63,15 +63,18 @@ export class ApiService {
   }
 
   static getPdfReportUrl(clientId: string): string {
-    return `${currentConfig.apiUrl}/reports/${clientId}/export-pdf`;
+    const token = apiClient.getToken();
+    return `${currentConfig.apiUrl}/reports/${clientId}/export-pdf${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   }
 
   static getHtmlAuditSheetUrl(clientId: string): string {
-    return `${currentConfig.apiUrl}/reports/${clientId}/audit-sheet`;
+    const token = apiClient.getToken();
+    return `${currentConfig.apiUrl}/reports/${clientId}/audit-sheet${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   }
 
   static getCsvExportUrl(clientId: string): string {
-    return `${currentConfig.apiUrl}/reports/${clientId}/export-csv`;
+    const token = apiClient.getToken();
+    return `${currentConfig.apiUrl}/reports/${clientId}/export-csv${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   }
 
   /**
@@ -271,45 +274,57 @@ export class ApiService {
       console.warn('Clients dropdown API service notice:', err?.message);
     }
 
-    // High-fidelity fallback items
-    return [
-      {
-        id: 'c1111111-1111-1111-1111-111111111111',
-        tradeName: 'Rajesh Trading Co.',
-        legalName: 'Rajesh Trading Private Limited',
-        gstin: '07AAAAA0000A1Z5',
-        pan: 'AAAAA0000A',
-        status: 'ACTION_REQUIRED',
-        pendingDiscrepancies: 2,
-        blockedItc: 49500,
-        label: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
-        badgeColor: '#f59e0b'
-      },
-      {
-        id: 'c2222222-2222-2222-2222-222222222222',
-        tradeName: 'Gupta Hardware & Plywood',
-        legalName: 'Gupta Plywood Private Limited',
-        gstin: '07AAACG9281M1ZR',
-        pan: 'AAACG9281M',
-        status: 'COMPLIANT',
-        pendingDiscrepancies: 0,
-        blockedItc: 0,
-        label: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
-        badgeColor: '#10b981'
-      },
-      {
-        id: 'c3333333-3333-3333-3333-333333333333',
-        tradeName: 'Radhika Sarees & Textiles',
-        legalName: 'Radhika Sarees Private Limited',
-        gstin: '08BBBCP4112K1Z9',
-        pan: 'BBBCP4112K',
-        status: 'ACTION_REQUIRED',
-        pendingDiscrepancies: 1,
-        blockedItc: 4250,
-        label: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
-        badgeColor: '#f59e0b'
-      }
-    ];
+    return [];
+  }
+
+  /**
+   * Create new taxpayer client in PostgreSQL database
+   */
+  static async createClient(payload: {
+    tradeName: string;
+    legalName?: string;
+    gstin: string;
+    contactPhone?: string;
+  }): Promise<any> {
+    return await apiClient.post('/clients', payload);
+  }
+
+  /**
+   * Update existing taxpayer client in PostgreSQL database
+   */
+  static async updateClient(id: string, payload: {
+    tradeName?: string;
+    legalName?: string;
+    contactPhone?: string;
+  }): Promise<any> {
+    return await apiClient.put(`/clients/${id}`, payload);
+  }
+
+  /**
+   * Delete taxpayer client from PostgreSQL database
+   */
+  static async deleteClient(id: string): Promise<any> {
+    return await apiClient.delete(`/clients/${id}`);
+  }
+
+  /**
+   * Fetch real statutory audit logs from PostgreSQL database
+   */
+  static async fetchAuditLogs(clientId?: string): Promise<any[]> {
+    try {
+      const res = await apiClient.get<any[]>('/auditlogs', clientId ? { clientId } : undefined);
+      return Array.isArray(res) ? res : [];
+    } catch (err: any) {
+      console.warn('Audit logs fetch notice:', err?.message);
+      return [];
+    }
+  }
+
+  /**
+   * Record new statutory compliance event in PostgreSQL database
+   */
+  static async recordAuditLog(action: string, details: string, clientId?: string): Promise<any> {
+    return await apiClient.post('/auditlogs', { action, details, clientId });
   }
 
   /**
@@ -467,8 +482,8 @@ export class ApiService {
   /**
    * Generate 1-tap Email deficiency recovery URL (mailto link with pre-populated statutory notice)
    */
-  static createEmailNoticeUrl(vendorEmail: string, vendorName: string, invoiceNo: string, blockedItc: number, clientName = 'Rajesh Trading Co.', firmName = 'Sharma & Associates (CA)'): string {
-    const targetEmail = vendorEmail || 'vendor.billing@accounts.in';
+  static createEmailNoticeUrl(vendorEmail: string, vendorName: string, invoiceNo: string, blockedItc: number, clientName = 'Client', firmName = 'CA Firm'): string {
+    const targetEmail = vendorEmail || '';
     const subject = `URGENT STATUTORY NOTICE: Missing GSTR-2B Entry for Invoice #${invoiceNo} (Blocked ITC: ₹${blockedItc.toLocaleString('en-IN')})`;
     const body = `Namaste ${vendorName},\n\nYeh statutory compliance notice ${firmName} ki taraf se hai on behalf of ${clientName} under Section 16(2)(aa) CGST Act 2017.\n\nAapka Invoice #${invoiceNo} monthly GSTR-2B statement me reflect nahi ho raha hai, jiski wajah se humara ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })} ka Input Tax Credit (ITC) block ho gaya hai.\n\nKripya apna GSTR-1 turant file/rectify karein taaki mandatory interest aur payment hold se bacha ja sake.\n\nDhanyawad,\n${firmName}\nStatutory Tax Auditors`;
     return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -477,10 +492,11 @@ export class ApiService {
   /**
    * Generate 1-tap Client Audit Report Email URL (mailto link with pre-populated workpaper summary)
    */
-  static createClientReportEmailUrl(clientEmail: string, clientName: string, period = 'September 2026', blockedItc = 49500, eligibleItc = 73800, firmName = 'Sharma & Associates', frn = '014529N'): string {
-    const targetEmail = clientEmail || 'accounts@rajeshtrading.in';
+  static createClientReportEmailUrl(clientEmail: string, clientName: string, period = 'Current Period', blockedItc = 0, eligibleItc = 0, firmName = 'CA Firm', frn = ''): string {
+    const targetEmail = clientEmail || '';
     const subject = `Official Section 16(2)(aa) CGST Audit Workpaper & Blocked ITC Notice: ${clientName} (${period})`;
-    const body = `Attn: Accounts & Tax Department — ${clientName}\n\nSubject: Section 16(2)(aa) CGST Statutory Reconciliation Report (${period})\n\nStatutory Audit Summary:\n• Eligible ITC (Matched in 2B): ₹${eligibleItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n• Blocked ITC (Missing in 2B): ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n\n${blockedItc > 0 ? `ACTION REQUIRED: ₹${blockedItc.toLocaleString('en-IN')} is blocked under Section 16(2)(aa). Please initiate recovery notices to defaulting vendors prior to GSTR-3B filing.` : 'All invoices are 100% compliant with GSTR-2B.'}\n\nThe formal Section 16(2)(aa) PDF Workpaper has been generated on your CA Station.\n\nIssued by: ${firmName} (FRN: ${frn})\nChartered Accountants\nDPDP Act 2023 Certified`;
+    const frnText = frn ? ` (FRN: ${frn})` : '';
+    const body = `Attn: Accounts & Tax Department — ${clientName}\n\nSubject: Section 16(2)(aa) CGST Statutory Reconciliation Report (${period})\n\nStatutory Audit Summary:\n• Eligible ITC (Matched in 2B): ₹${eligibleItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n• Blocked ITC (Missing in 2B): ₹${blockedItc.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n\n${blockedItc > 0 ? `ACTION REQUIRED: ₹${blockedItc.toLocaleString('en-IN')} is blocked under Section 16(2)(aa). Please initiate recovery notices to defaulting vendors prior to GSTR-3B filing.` : 'All invoices are 100% compliant with GSTR-2B.'}\n\nThe formal Section 16(2)(aa) PDF Workpaper has been generated on your CA Station.\n\nIssued by: ${firmName}${frnText}\nChartered Accountants\nDPDP Act 2023 Certified`;
     return `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 

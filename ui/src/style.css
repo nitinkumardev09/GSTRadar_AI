@@ -38,30 +38,30 @@
   --neu-cyan: #0284c7;
 
   /* Standard Radii */
-  --neu-radius-xl: 18px;
-  --neu-radius-lg: 14px;
-  --neu-radius-md: 10px;
-  --neu-radius-sm: 8px;
-  --neu-radius-pill: 999px;
+  --neu-radius-xl: 1.125rem;
+  --neu-radius-lg: 0.875rem;
+  --neu-radius-md: 0.625rem;
+  --neu-radius-sm: 0.5rem;
+  --neu-radius-pill: 62.4375rem;
 
   /* Lightweight Enterprise Neumorphic Shadows (Subtle, 4-12% opacity) */
   --neu-extruded:
-    0 1px 3px rgba(0, 0, 0, 0.03),
-    0 4px 12px -2px rgba(148, 163, 184, 0.12);
+    0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.03),
+    0 0.25rem 0.75rem -0.125rem rgba(148, 163, 184, 0.12);
 
   --neu-extruded-sm:
-    0 1px 2px rgba(0, 0, 0, 0.02),
-    0 3px 8px -1px rgba(148, 163, 184, 0.08);
+    0 0.0625rem 0.125rem rgba(0, 0, 0, 0.02),
+    0 0.1875rem 0.5rem -0.0625rem rgba(148, 163, 184, 0.08);
 
   --neu-extruded-xs:
-    0 1px 3px rgba(148, 163, 184, 0.10);
+    0 0.0625rem 0.1875rem rgba(148, 163, 184, 0.10);
 
   /* Inset Carved Grooves for Form Fields, Progress Tracks, Active Tabs */
   --neu-inset:
-    inset 0 1px 3px rgba(148, 163, 184, 0.10);
+    inset 0 0.0625rem 0.1875rem rgba(148, 163, 184, 0.10);
 
   --neu-inset-deep:
-    inset 0 2px 4px rgba(148, 163, 184, 0.14);
+    inset 0 0.125rem 0.25rem rgba(148, 163, 184, 0.14);
 
   --neu-convex: #ffffff;
   --neu-concave: #f8fafc;
@@ -139,10 +139,10 @@ html, body {
 
 /* Scroll Isolation */
 .ca-desktop-sidebar {
-  height: calc(100vh - 32px) !important;
+  height: calc(100vh - 2rem) !important;
   overflow-y: auto !important;
   position: sticky !important;
-  top: 16px !important;
+  top: 1rem !important;
   flex-shrink: 0 !important;
 }
 
@@ -194,7 +194,7 @@ input[type=range] {
   background: transparent !important;
   border: none !important;
   outline: none !important;
-  font-size: 14px !important;
+  font-size: 0.875rem !important;
 }
 .mobile-client-select-overlay {
   position: absolute !important;

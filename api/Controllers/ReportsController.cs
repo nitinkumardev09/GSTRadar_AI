@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Entities;
 using GSTRadar.Api.Domain.Enums;
+using GSTRadar.Api.Extensions;
 using GSTRadar.Api.Services;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -14,6 +16,7 @@ namespace GSTRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ReportsController : ControllerBase
 {
     private readonly GSTRadarDbContext _context;

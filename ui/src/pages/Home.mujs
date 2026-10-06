@@ -1,6 +1,5 @@
 <mu>
 import { muState } from '@mulanjs/mulanjs';
-import { mockDb } from '../data/mockData';
 import { MuGrid } from '@mulanui/mulanui';
 import { ApiService } from '../services/apiService';
 import { PaymentService } from '../services/paymentService';
@@ -12,339 +11,53 @@ import { AuditTrailModule } from '../components/AuditTrailModule';
 import { GstRulesModule } from '../components/GstRulesModule';
 import { SubscriptionPlansModule } from '../components/SubscriptionPlansModule';
 import { PeerReviewsModule } from '../components/PeerReviewsModule';
-
-const initialDb = mockDb;
-
-const clientDataMap = {
-  'c1111111-1111-1111-1111-111111111111': {
-    client: {
-      id: 'c1111111-1111-1111-1111-111111111111',
-      tradeName: 'Rajesh Trading Co.',
-      legalName: 'Rajesh Trading Private Limited',
-      gstin: '07AAAAA0000A1Z5',
-      pan: 'AAAAA0000A',
-      status: 'ACTION_REQUIRED',
-      blockedItc: 49500
-    },
-    auditSummary: {
-      clientTitle: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
-      auditPeriod: 'September 2026',
-      generatedDate: '2026-10-04 | DPDP Act Certified',
-      totalItcAudited: '₹1,23,300.00',
-      totalBlockedItc: '₹49,500.00',
-      eligibleItc: '₹73,800.00',
-      complianceRate: '59.8%'
-    },
-    invoices: [
-      {
-        id: 'inv-101',
-        vendorName: 'Apex Industrial Steels',
-        vendorGstin: '07AAACA1234F1Z8',
-        vendorPhone: '+919876543210',
-        invoiceNumber: 'INV 2024 884',
-        invoiceDate: '18-Sep-2026',
-        taxableValue: 245000,
-        booksTax: 44100.00,
-        portalTax: '0.00 (Missing)',
-        status: 'NOT_IN_2B',
-        blockedItc: 44100.00,
-        notes: 'Vendor did not file GSTR-1 for Sep 2026. Complete ITC blocked under Section 16(2)(aa).'
-      },
-      {
-        id: 'inv-102',
-        vendorName: 'Shree Balaji Logistics',
-        vendorGstin: '06BBBCL5678K1Z2',
-        vendorPhone: '+919812345678',
-        invoiceNumber: 'SBL/9921',
-        invoiceDate: '20-Sep-2026',
-        taxableValue: 180000,
-        booksTax: 21600.00,
-        portalTax: '16,200.00',
-        status: 'RATE_MISMATCH',
-        blockedItc: 5400.00,
-        notes: 'Variance detected: Books calculate ₹21,600 vs Portal ₹16,200. ₹5,400 blocked.'
-      },
-      {
-        id: 'inv-103',
-        vendorName: 'Kaveri Polymers Ltd',
-        vendorGstin: '08CCCCM9012N1Z4',
-        vendorPhone: '+919988776655',
-        invoiceNumber: 'KPL/OCT/014',
-        invoiceDate: '22-Sep-2026',
-        taxableValue: 320000,
-        booksTax: 57600.00,
-        portalTax: '57,600.00',
-        status: 'MATCHED',
-        blockedItc: 0.00,
-        notes: 'GSTR-2B exact match verified. Eligible for full ITC claim.'
-      }
-    ]
-  },
-  'c2222222-2222-2222-2222-222222222222': {
-    client: {
-      id: 'c2222222-2222-2222-2222-222222222222',
-      tradeName: 'Gupta Hardware & Plywood',
-      legalName: 'Gupta Plywood Private Limited',
-      gstin: '07AAACG9281M1ZR',
-      pan: 'AAACG9281M',
-      status: 'COMPLIANT',
-      blockedItc: 0
-    },
-    auditSummary: {
-      clientTitle: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
-      auditPeriod: 'September 2026',
-      generatedDate: '2026-10-04 | DPDP Act Certified',
-      totalItcAudited: '₹98,400.00',
-      totalBlockedItc: '₹0.00',
-      eligibleItc: '₹98,400.00',
-      complianceRate: '100.0%'
-    },
-    invoices: [
-      {
-        id: 'inv-201',
-        vendorName: 'Apex Paints & Chemicals',
-        vendorGstin: '07AAAPA9988C1Z1',
-        vendorPhone: '+919988776655',
-        invoiceNumber: 'AP-1102',
-        invoiceDate: '12-Sep-2026',
-        taxableValue: 112000,
-        booksTax: 20160.00,
-        portalTax: '20,160.00',
-        status: 'MATCHED',
-        blockedItc: 0.00,
-        notes: 'GSTR-2B exact reconciliation verified. Full ITC eligible.'
-      },
-      {
-        id: 'inv-202',
-        vendorName: 'Shree Krishna Electricals',
-        vendorGstin: '07AAASK1122D1Z3',
-        vendorPhone: '+919123456789',
-        invoiceNumber: 'SKE-209',
-        invoiceDate: '15-Sep-2026',
-        taxableValue: 245000,
-        booksTax: 44100.00,
-        portalTax: '44,100.00',
-        status: 'MATCHED',
-        blockedItc: 0.00,
-        notes: 'Auto-reconciled with verified E-Way bill.'
-      },
-      {
-        id: 'inv-203',
-        vendorName: 'National Timber Mart',
-        vendorGstin: '07AAANT4455E1Z7',
-        vendorPhone: '+919876543219',
-        invoiceNumber: 'NTM-883',
-        invoiceDate: '24-Sep-2026',
-        taxableValue: 190000,
-        booksTax: 34140.00,
-        portalTax: '34,140.00',
-        status: 'MATCHED',
-        blockedItc: 0.00,
-        notes: 'GSTR-2B matching complete. 100% compliant.'
-      }
-    ]
-  },
-  'c3333333-3333-3333-3333-333333333333': {
-    client: {
-      id: 'c3333333-3333-3333-3333-333333333333',
-      tradeName: 'Radhika Sarees & Textiles',
-      legalName: 'Radhika Sarees Private Limited',
-      gstin: '08BBBCP4112K1Z9',
-      pan: 'BBBCP4112K',
-      status: 'ACTION_REQUIRED',
-      blockedItc: 4250
-    },
-    auditSummary: {
-      clientTitle: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
-      auditPeriod: 'September 2026',
-      generatedDate: '2026-10-04 | DPDP Act Certified',
-      totalItcAudited: '₹25,500.00',
-      totalBlockedItc: '₹4,250.00',
-      eligibleItc: '₹21,250.00',
-      complianceRate: '83.3%'
-    },
-    invoices: [
-      {
-        id: 'inv-301',
-        vendorName: 'Surat Yarns & Dyes',
-        vendorGstin: '24AAACS9988F1Z5',
-        vendorPhone: '+919777788888',
-        invoiceNumber: 'SYD-882',
-        invoiceDate: '10-Sep-2026',
-        taxableValue: 85000,
-        booksTax: 4250.00,
-        portalTax: '0.00 (Missing)',
-        status: 'NOT_IN_2B',
-        blockedItc: 4250.00,
-        notes: 'Vendor return pending for Q2. ITC blocked under Section 16(2)(aa).'
-      },
-      {
-        id: 'inv-302',
-        vendorName: 'Metro Packaging Corporation',
-        vendorGstin: '08AAACM4433G1Z9',
-        vendorPhone: '+919444455555',
-        invoiceNumber: 'MPC-19',
-        invoiceDate: '19-Sep-2026',
-        taxableValue: 118055,
-        booksTax: 21250.00,
-        portalTax: '21,250.00',
-        status: 'MATCHED',
-        blockedItc: 0.00,
-        notes: 'Fully verified against GSTR-2B filing. Ready for claim.'
-      }
-    ]
-  }
-};
-
-const initialClients = [
-  {
-    id: 'c1111111-1111-1111-1111-111111111111',
-    name: 'Rajesh Trading Co.',
-    tradeName: 'Rajesh Trading Co.',
-    legalName: 'Rajesh Trading Private Limited',
-    gstin: '07AAAAA0000A1Z5',
-    contactPerson: 'Rajesh Gupta',
-    phone: '+919876543210',
-    filingFrequency: 'Monthly (GSTR-1 & 3B)',
-    portalSyncStatus: 'Action Required',
-    status: 'ACTION_REQUIRED',
-    blockedItc: 49500
-  },
-  {
-    id: 'c2222222-2222-2222-2222-222222222222',
-    name: 'Gupta Hardware & Plywood',
-    tradeName: 'Gupta Hardware & Plywood',
-    legalName: 'Gupta Plywood Private Limited',
-    gstin: '07AAACG9281M1ZR',
-    contactPerson: 'Pawan Gupta',
-    phone: '+919812345678',
-    filingFrequency: 'Monthly (GSTR-1 & 3B)',
-    portalSyncStatus: '100% Compliant',
-    status: 'COMPLIANT',
-    blockedItc: 0
-  },
-  {
-    id: 'c3333333-3333-3333-3333-333333333333',
-    name: 'Radhika Sarees & Textiles',
-    tradeName: 'Radhika Sarees & Textiles',
-    legalName: 'Radhika Sarees Private Limited',
-    gstin: '08BBBCP4112K1Z9',
-    contactPerson: 'Manish Chhabra',
-    phone: '+919777788888',
-    filingFrequency: 'Quarterly (QRMP)',
-    portalSyncStatus: 'Action Required',
-    status: 'ACTION_REQUIRED',
-    blockedItc: 4250
-  }
-];
+import { appContext } from '../context/AppContext';
 
 state = muState({
-  firm: initialDb.firm,
-  clients: initialClients,
-  auditLogs: initialDb.auditLogs,
-  currentClientId: 'c1111111-1111-1111-1111-111111111111',
-  currentClient: initialClients[0],
-  
-  // MulanUI Client Dropdown State
-  clientDropdownItems: [
-    {
-      id: 'c1111111-1111-1111-1111-111111111111',
-      tradeName: 'Rajesh Trading Co.',
-      legalName: 'Rajesh Trading Private Limited',
-      gstin: '07AAAAA0000A1Z5',
-      pan: 'AAAAA0000A',
-      status: 'ACTION_REQUIRED',
-      pendingDiscrepancies: 2,
-      blockedItc: 49500,
-      label: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
-      badgeColor: '#f59e0b'
-    },
-    {
-      id: 'c2222222-2222-2222-2222-222222222222',
-      tradeName: 'Gupta Hardware & Plywood',
-      legalName: 'Gupta Plywood Private Limited',
-      gstin: '07AAACG9281M1ZR',
-      pan: 'AAACG9281M',
-      status: 'COMPLIANT',
-      pendingDiscrepancies: 0,
-      blockedItc: 0,
-      label: 'Gupta Hardware & Plywood (07AAACG9281M1ZR)',
-      badgeColor: '#10b981'
-    },
-    {
-      id: 'c3333333-3333-3333-3333-333333333333',
-      tradeName: 'Radhika Sarees & Textiles',
-      legalName: 'Radhika Sarees Private Limited',
-      gstin: '08BBBCP4112K1Z9',
-      pan: 'BBBCP4112K',
-      status: 'ACTION_REQUIRED',
-      pendingDiscrepancies: 1,
-      blockedItc: 4250,
-      label: 'Radhika Sarees & Textiles (08BBBCP4112K1Z9)',
-      badgeColor: '#f59e0b'
-    }
-  ],
+  firm: {
+    name: '',
+    firmName: '',
+    frn: '',
+    city: '',
+    contactPhone: ''
+  },
+  user: {
+    name: '',
+    partnerName: '',
+    email: '',
+    role: '',
+    avatar: 'CA',
+    firmName: '',
+    frn: '',
+    plan: ''
+  },
+  clients: [],
+  clientDropdownItems: [],
+  currentClientId: null,
+  currentClient: null,
   isClientDropdownOpen: false,
-  
-  // Default active tab is 'reconciliation' with MulanGrid!
   activeTab: 'reconciliation',
   
-  // Statutory Summary Metrics
   auditSummary: {
-    clientTitle: 'Rajesh Trading Co. (07AAAAA0000A1Z5)',
+    clientTitle: 'Select Taxpayer Client',
     auditPeriod: 'September 2026',
-    generatedDate: '2026-10-04 | DPDP Act Certified',
-    totalItcAudited: '₹1,23,300.00',
-    totalBlockedItc: '₹49,500.00',
-    eligibleItc: '₹73,800.00',
-    complianceRate: '59.8%'
+    generatedDate: 'Zero Cloud Egress • DPDP Act Certified',
+    totalItcAudited: '₹0.00',
+    totalBlockedItc: '₹0.00',
+    eligibleItc: '₹0.00',
+    complianceRate: '100.0%'
   },
 
-  // Statutory Invoices Data
-  invoices: [
-    {
-      id: 'inv-101',
-      vendorName: 'Apex Industrial Steels',
-      vendorGstin: '07AAACA1234F1Z8',
-      vendorPhone: '+919876543210',
-      invoiceNumber: 'INV 2024 884',
-      invoiceDate: '18-Sep-2026',
-      taxableValue: 245000,
-      booksTax: 44100.00,
-      portalTax: '0.00 (Missing)',
-      status: 'NOT_IN_2B',
-      blockedItc: 44100.00,
-      notes: 'Vendor did not file GSTR-1 for Sep 2026. Complete ITC blocked under Section 16(2)(aa).'
-    },
-    {
-      id: 'inv-102',
-      vendorName: 'Shree Balaji Logistics',
-      vendorGstin: '06BBBCL5678K1Z2',
-      vendorPhone: '+919812345678',
-      invoiceNumber: 'SBL/9921',
-      invoiceDate: '20-Sep-2026',
-      taxableValue: 180000,
-      booksTax: 21600.00,
-      portalTax: '16,200.00',
-      status: 'RATE_MISMATCH',
-      blockedItc: 5400.00,
-      notes: 'Variance detected: Books calculate ₹21,600 vs Portal ₹16,200. ₹5,400 blocked.'
-    },
-    {
-      id: 'inv-103',
-      vendorName: 'Kaveri Polymers Ltd',
-      vendorGstin: '08CCCCM9012N1Z4',
-      vendorPhone: '+919988776655',
-      invoiceNumber: 'KPL/OCT/014',
-      invoiceDate: '22-Sep-2026',
-      taxableValue: 320000,
-      booksTax: 57600.00,
-      portalTax: '57,600.00',
-      status: 'MATCHED',
-      blockedItc: 0.00,
-      notes: 'Reconciled with 100% eligibility. Fully matched with official GSTR-2B portal records.'
-    }
-  ],
+  invoices: [],
+  auditLogs: [],
+  reviews: [],
+
+  // Onboard New Taxpayer Modal State
+  isNewClientModalOpen: false,
+  newClientTradeName: '',
+  newClientLegalName: '',
+  newClientGstin: '',
+  newClientPhone: '',
 
   // Scanner modal state
   isScanModalOpen: false,
@@ -358,13 +71,13 @@ state = muState({
   authAlertMessage: '',
   authAlertClass: '',
   authAlertIcon: 'ph-info',
-  authEmail: 'sharma.ca@firm.in',
-  authPassword: 'CAPartner@2026',
-  authMobile: '9876543210',
+  authEmail: '',
+  authPassword: '',
+  authMobile: '',
   authOtpSent: false,
   authOtpDestination: '',
   authOtpDevCode: '',
-  forgotTarget: 'sharma.ca@firm.in',
+  forgotTarget: '',
   forgotOtpSent: false,
   forgotDevOtp: '',
   regFirmName: '',
@@ -372,61 +85,24 @@ state = muState({
   regPartnerName: '',
   regEmail: '',
   regPhone: '',
-  regCity: 'New Delhi',
-  regPassword: 'Pass@2026!',
-  user: {
-    firmName: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_firm') || 'null')?.firmName) || 'Sharma & Associates',
-    frn: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_firm') || 'null')?.frn) || '014529N',
-    partnerName: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.fullName) || 'CA Nitin Sharma',
-    email: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.email) || 'sharma.ca@firm.in',
-    avatar: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('gstradar_user') || 'null')?.avatar) || 'NS',
-    plan: 'Firm Pro Plan (Flagship)'
-  },
+  regCity: '',
+  regPassword: '',
 
   // Review modal state
   isReviewModalOpen: false,
   reviewRating: 5,
-  reviewAuthor: 'CA Nitin Sharma',
+  reviewAuthor: '',
   reviewComment: '',
-  reviews: [
-    {
-      id: 'rev-1',
-      author: 'CA Rajesh Gupta, Partner',
-      firm: 'R. Gupta & Co. (FRN: 009821N)',
-      city: 'New Delhi',
-      rating: 5,
-      date: '02-Oct-2026',
-      comment: 'Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click statutory defect notice PDF recovered 90% of missing invoices before GSTR-3B filing.'
-    },
-    {
-      id: 'rev-2',
-      author: 'CA Meenakshi Sundaram, FCA',
-      firm: 'Sundaram & Associates (FRN: 021456S)',
-      city: 'Chennai',
-      rating: 5,
-      date: '28-Sep-2026',
-      comment: 'The zero cloud egress architecture is a massive relief for DPDP Act 2023 compliance. Client financial books never leave the CA workstation.'
-    },
-    {
-      id: 'rev-3',
-      author: 'CA Pawan Agarwal, DISA (ICAI)',
-      firm: 'Agarwal & Co. Tax Consultants',
-      city: 'Mumbai',
-      rating: 5,
-      date: '24-Sep-2026',
-      comment: 'Local PaddleOCR parses handwritten fuel and logistics receipts in under 1 second without per-token vision API charges. Incredible 95% margin design.'
-    }
-  ],
 
   // B2B Subscription state (User Business Model)
   subscription: {
-    currentPlan: 'Firm Pro Plan',
-    price: '₹2,999',
-    billingCycle: 'Monthly',
-    scansUsed: 142,
-    scansTotal: 2500,
-    renewalDate: '01-Nov-2026',
-    status: 'ACTIVE'
+    currentPlan: '',
+    price: '',
+    billingCycle: '',
+    scansUsed: 0,
+    scansTotal: 0,
+    renewalDate: '',
+    status: ''
   },
 
   // Modern Global Loader & Toast State
@@ -527,6 +203,201 @@ methods = {
     state.authAlertIcon = type === 'error' ? 'ph-warning-circle' : (type === 'success' ? 'ph-check-circle' : 'ph-info');
   },
 
+  enforceViewportState(isLoggedIn) {
+    state.isLoggedIn = isLoggedIn;
+    if (typeof document !== 'undefined') {
+      const rootEl = document.getElementById('enterprise-app-root');
+      const authEl = document.getElementById('ca-auth-portal-viewport');
+      const dashEl = document.getElementById('ca-dashboard-viewport');
+      if (rootEl) {
+        if (isLoggedIn) {
+          rootEl.classList.remove('is-anonymous');
+          rootEl.classList.add('is-authenticated');
+        } else {
+          rootEl.classList.remove('is-authenticated');
+          rootEl.classList.add('is-anonymous');
+        }
+      }
+      if (authEl) {
+        authEl.style.setProperty('display', isLoggedIn ? 'none' : 'flex', 'important');
+      }
+      if (dashEl) {
+        dashEl.style.setProperty('display', isLoggedIn ? 'flex' : 'none', 'important');
+      }
+    }
+  },
+
+  syncFromAppContext() {
+    const ctx = appContext.getState();
+    state.isLoggedIn = ctx.isAuthenticated;
+    if (ctx.user) {
+      state.user.partnerName = ctx.user.fullName;
+      state.user.name = ctx.user.fullName;
+      state.user.email = ctx.user.email;
+      state.user.avatar = ctx.user.avatar || 'CA';
+      state.user.firmId = ctx.user.firmId;
+      state.user.role = ctx.user.role;
+    }
+    if (ctx.firm) {
+      state.user.firmName = ctx.firm.firmName;
+      state.user.frn = ctx.firm.frn;
+      state.firm.name = ctx.firm.firmName;
+      state.firm.firmName = ctx.firm.firmName;
+      state.firm.frn = ctx.firm.frn;
+      state.firm.city = ctx.firm.city;
+      state.firm.contactPhone = ctx.firm.contactPhone;
+    }
+    if (ctx.subscription) {
+      state.subscription.currentPlan = ctx.subscription.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : ctx.subscription.planTier;
+      state.subscription.scansTotal = ctx.subscription.scansQuota;
+      state.subscription.scansUsed = ctx.subscription.scansUsed;
+      state.subscription.status = ctx.subscription.status;
+    }
+    state.clientDropdownItems = ctx.clients || [];
+    state.clients = (ctx.clients || []).map(c => ({
+      id: c.id,
+      name: c.tradeName,
+      tradeName: c.tradeName,
+      legalName: c.legalName,
+      gstin: c.gstin,
+      contactPerson: c.legalName || c.tradeName,
+      phone: c.pan || '',
+      filingFrequency: 'Monthly (GSTR-1 & 3B)',
+      portalSyncStatus: c.status
+    }));
+    state.currentClientId = ctx.selectedClientId;
+    state.currentClient = ctx.selectedClient;
+    state.invoices = (ctx.invoices || []).map(i => ({
+      id: i.id,
+      vendorName: i.vendorName,
+      vendorGstin: i.vendorGstin,
+      vendorPhone: i.vendorPhone,
+      invoiceNumber: i.invoiceNumber,
+      invoiceDate: i.invoiceDate,
+      taxableValue: i.taxableValue,
+      booksTax: i.booksTax,
+      portalTax: i.portalTax,
+      status: i.status,
+      blockedItc: i.blockedItc,
+      notes: i.notes
+    }));
+    state.auditSummary = { ...ctx.auditSummary };
+    state.auditLogs = (ctx.auditLogs || []).map(l => ({
+      id: l.id,
+      timestamp: l.timestamp ? new Date(l.timestamp).toLocaleString('en-IN') : 'Recent',
+      action: l.action,
+      performedBy: l.performedBy || 'CA Auditor',
+      details: l.details,
+      hash: l.complianceTag || 'DPDP-2023-VERIFIED'
+    }));
+    if (ctx.reviews && ctx.reviews.length) {
+      state.reviews = ctx.reviews;
+    }
+
+    // Direct DOM sync for indicators & components
+    const nameEl = document.getElementById('sidebar-client-name-display');
+    const gstinEl = document.getElementById('sidebar-client-gstin-display');
+    const selectEl = document.getElementById('sidebar-client-select');
+    if (nameEl) nameEl.textContent = ctx.selectedClient?.tradeName || 'Select Client';
+    if (gstinEl) gstinEl.textContent = ctx.selectedClient?.gstin || '';
+    if (selectEl && ctx.selectedClientId) selectEl.value = ctx.selectedClientId;
+
+    const crumbClientEl = document.querySelector('.crumb-client');
+    if (crumbClientEl && ctx.selectedClient) {
+      crumbClientEl.textContent = ctx.selectedClient.tradeName;
+      crumbClientEl.title = `${ctx.selectedClient.tradeName} (${ctx.selectedClient.gstin})`;
+    }
+
+    const mobileNameEl = document.querySelector('.mobile-client-chip .client-short-name');
+    if (mobileNameEl && ctx.selectedClient) {
+      mobileNameEl.textContent = ctx.selectedClient.tradeName;
+    }
+
+    const kpiTotal = document.getElementById('kpi-total-itc');
+    const kpiBlocked = document.getElementById('kpi-blocked-itc');
+    const kpiEligible = document.getElementById('kpi-eligible-itc');
+    const kpiRate = document.getElementById('kpi-compliance-rate');
+    const kpiProgress = document.getElementById('kpi-progress-fill');
+    const kpiVouchers = document.getElementById('kpi-vouchers-subtext');
+    const kpiDiscrepancies = document.getElementById('kpi-discrepancies-subtext');
+
+    if (kpiTotal) kpiTotal.textContent = state.auditSummary.totalItcAudited;
+    if (kpiBlocked) kpiBlocked.textContent = state.auditSummary.totalBlockedItc;
+    if (kpiEligible) kpiEligible.textContent = state.auditSummary.eligibleItc;
+    if (kpiRate) kpiRate.textContent = state.auditSummary.complianceRate;
+    if (kpiProgress) kpiProgress.style.width = state.auditSummary.complianceRate;
+
+    const defectiveCount = state.invoices.filter(i => (i.blockedItc || 0) > 0).length;
+    if (kpiVouchers) kpiVouchers.textContent = `${state.invoices.length} Purchase Vouchers (Rule 36(4))`;
+    if (kpiDiscrepancies) {
+      kpiDiscrepancies.textContent = defectiveCount > 0
+        ? `${defectiveCount} Defaulting Vendor${defectiveCount > 1 ? 's' : ''} Missing in 2B`
+        : (state.invoices.length > 0 ? '0 Defaulting Vendors • 100% GSTR-2B Match' : '0 Purchase Records in Ledger');
+    }
+
+    methods.renderClientDropdown();
+    if (state.activeTab === 'reconciliation') {
+      methods.mountReconGrid();
+    } else if (state.activeTab === 'clients') {
+      methods.mountClientsGrid();
+    } else if (state.activeTab === 'audit-trail') {
+      methods.mountAuditLogsGrid();
+    } else if (state.activeTab === 'reviews') {
+      methods.renderReviews();
+    }
+  },
+
+  openNewClientModal() {
+    state.isNewClientModalOpen = true;
+    state.newClientTradeName = '';
+    state.newClientLegalName = '';
+    state.newClientGstin = '';
+    state.newClientPhone = '';
+  },
+
+  closeNewClientModal() {
+    state.isNewClientModalOpen = false;
+  },
+
+  async submitCreateClient() {
+    const tradeEl = document.getElementById('new-client-trade-name');
+    const legalEl = document.getElementById('new-client-legal-name');
+    const gstinEl = document.getElementById('new-client-gstin');
+    const phoneEl = document.getElementById('new-client-phone');
+
+    const tradeName = (tradeEl && tradeEl.value.trim()) || state.newClientTradeName.trim();
+    const legalName = (legalEl && legalEl.value.trim()) || state.newClientLegalName.trim();
+    const gstin = (gstinEl && gstinEl.value.trim().toUpperCase()) || state.newClientGstin.trim().toUpperCase();
+    const contactPhone = (phoneEl && phoneEl.value.trim()) || state.newClientPhone.trim();
+
+    if (!tradeName || !gstin) {
+      methods.showToast('Trade Name and GSTIN are required.', 'error');
+      return;
+    }
+
+    if (gstin.length !== 15) {
+      methods.showToast('GSTIN must be exactly 15 alphanumeric characters.', 'error');
+      return;
+    }
+
+    methods.showLoader('Onboarding Taxpayer...', 'Encrypting and provisioning client portfolio in PostgreSQL 16...');
+    try {
+      await appContext.addClient({
+        tradeName,
+        legalName: legalName || tradeName,
+        gstin,
+        contactPhone
+      });
+      methods.syncFromAppContext();
+      state.isNewClientModalOpen = false;
+      methods.showToast(`Taxpayer ${tradeName} successfully onboarded!`, 'success');
+    } catch (err) {
+      methods.showToast(err?.message || 'Failed to onboard client.', 'error');
+    } finally {
+      methods.hideLoader();
+    }
+  },
+
   applyAuthResponse(res, successToast, rememberMe = true) {
     if (res.token) {
       if (rememberMe) {
@@ -545,62 +416,13 @@ methods = {
         }
       }
     }
-    const targetStorage = rememberMe ? (typeof localStorage !== 'undefined' ? localStorage : null) : (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
-    if (res.user) {
-      state.user.partnerName = res.user.fullName;
-      state.user.email = res.user.email;
-      state.user.avatar = res.user.avatar || 'CA';
-      state.user.firmId = res.user.firmId;
-      if (targetStorage) {
-        targetStorage.setItem('gstradar_user', JSON.stringify(res.user));
-      }
-    }
-    if (res.firm) {
-      state.user.firmName = res.firm.firmName;
-      state.user.frn = res.firm.frn;
-      state.firm.name = res.firm.firmName;
-      state.firm.frn = res.firm.frn;
-      state.firm.city = res.firm.city;
-      state.firm.contactPhone = res.firm.contactPhone;
-      if (targetStorage) {
-        targetStorage.setItem('gstradar_firm', JSON.stringify(res.firm));
-      }
-    }
-    if (res.subscription) {
-      state.subscription.currentPlan = res.subscription.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : res.subscription.planTier;
-      state.subscription.scansTotal = res.subscription.scansQuota;
-      state.subscription.scansUsed = res.subscription.scansUsed;
-      state.subscription.status = res.subscription.status;
-    }
-
-    state.isLoggedIn = true;
-    state.isAuthModalOpen = false;
-    methods.setAuthAlert(successToast, 'success');
-    methods.showToast(successToast, 'success');
-
-    // Strict Viewport State Enforcement
-    if (typeof document !== 'undefined') {
-      const rootEl = document.getElementById('enterprise-app-root');
-      const authEl = document.getElementById('ca-auth-portal-viewport');
-      const dashEl = document.getElementById('ca-dashboard-viewport');
-      if (rootEl) {
-        rootEl.classList.remove('is-anonymous');
-        rootEl.classList.add('is-authenticated');
-      }
-      if (authEl) {
-        authEl.style.setProperty('display', 'none', 'important');
-      }
-      if (dashEl) {
-        dashEl.style.setProperty('display', 'flex', 'important');
-      }
-    }
-
-    // Trigger reconciliation grid & client dropdown load for this authenticated CA
-    setTimeout(() => {
-      methods.renderClientDropdown();
-      methods.mountReconGrid();
-      methods.syncWithBackend();
-    }, 60);
+    appContext.setUserSession(res);
+    appContext.loadAllDatabaseData().then(() => {
+      methods.syncFromAppContext();
+      methods.enforceViewportState(true);
+      methods.setAuthAlert(successToast, 'success');
+      methods.showToast(successToast, 'success');
+    });
   },
 
   async submitEmailLogin() {
@@ -608,15 +430,24 @@ methods = {
     const passEl = document.getElementById('auth-password-input');
     const rememberEl = document.getElementById('auth-remember-me');
     const rememberMe = rememberEl ? rememberEl.checked : true;
-    const email = (emailEl && emailEl.value.trim()) ? emailEl.value.trim() : (state.authEmail || 'sharma.ca@firm.in');
-    const password = passEl ? passEl.value : (state.authPassword || 'CAPartner@2026');
+    const email = (emailEl && emailEl.value.trim()) ? emailEl.value.trim() : (state.authEmail || '');
+    const password = passEl ? passEl.value : (state.authPassword || '');
+
+    if (!email || !password) {
+      methods.setAuthAlert('Please enter both email and password to access station.', 'error');
+      methods.showToast('Email and password required', 'error');
+      return;
+    }
 
     methods.showLoader('Authorizing CA Terminal...', 'Verifying credentials & validating signed RFC 7519 JWT session...');
     try {
       methods.setAuthAlert('Verifying credentials & generating signed RFC 7519 JWT...', 'info');
-      const res = await ApiService.login(email, password, rememberMe);
-      methods.applyAuthResponse(res, `✓ Welcome, ${res.user?.fullName || 'CA Partner'}! Terminal Authorized.`, rememberMe);
-      methods.showToast(`Welcome back, ${res.user?.fullName || 'CA Partner'}!`, 'success');
+      await appContext.login(email, password, rememberMe);
+      methods.syncFromAppContext();
+      methods.enforceViewportState(true);
+      const partnerName = state.user?.partnerName || 'CA Partner';
+      methods.setAuthAlert(`✓ Welcome, ${partnerName}! Terminal Authorized.`, 'success');
+      methods.showToast(`Welcome back, ${partnerName}!`, 'success');
     } catch (err) {
       methods.setAuthAlert(err?.message || 'Invalid email or password. Please verify credentials.', 'error');
       methods.showToast(err?.message || 'Authentication failed', 'error');
@@ -627,7 +458,13 @@ methods = {
 
   async submitSendOtp() {
     const mobileEl = document.getElementById('auth-mobile-input');
-    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '9876543210');
+    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '');
+
+    if (!destination || destination.length < 10) {
+      methods.setAuthAlert('Please enter a valid 10-digit registered mobile number.', 'error');
+      methods.showToast('10-digit mobile number required', 'error');
+      return;
+    }
 
     methods.showLoader('Dispatching Statutory OTP...', 'Generating 6-digit cryptographic OTP via HMAC SHA-256...');
     try {
@@ -635,7 +472,7 @@ methods = {
       const res = await ApiService.sendOtp(destination, 'LOGIN');
       state.authOtpSent = true;
       state.authOtpDestination = destination;
-      state.authOtpDevCode = res.devOtp || '123456';
+      state.authOtpDevCode = res.devOtp || '';
       methods.setAuthAlert(`Statutory OTP ${res.devOtp} dispatched to +91 ${destination}. Valid for 10 mins.`, 'success');
       methods.showToast(`Statutory OTP: ${res.devOtp}`, 'info');
     } catch (err) {
@@ -649,8 +486,20 @@ methods = {
   async submitVerifyOtpLogin() {
     const otpEl = document.getElementById('auth-otp-input');
     const mobileEl = document.getElementById('auth-mobile-input');
-    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '9876543210');
-    const otp = (otpEl && otpEl.value.trim()) ? otpEl.value.trim() : (state.authOtpDevCode || '123456');
+    const destination = (mobileEl && mobileEl.value.trim()) ? mobileEl.value.trim() : (state.authMobile || '');
+    const otp = (otpEl && otpEl.value.trim()) ? otpEl.value.trim() : (state.authOtpDevCode || '');
+
+    if (!destination) {
+      methods.setAuthAlert('Please enter your registered mobile number.', 'error');
+      methods.showToast('Mobile number required', 'error');
+      return;
+    }
+
+    if (!otp) {
+      methods.setAuthAlert('Please enter the 6-digit statutory OTP.', 'error');
+      methods.showToast('Valid 6-digit OTP required', 'error');
+      return;
+    }
 
     methods.showLoader('Verifying Statutory OTP...', 'Validating code against station security vault...');
     try {
@@ -671,15 +520,15 @@ methods = {
     try {
       methods.setAuthAlert('Connecting to Google Workspace identity provider...', 'info');
       const res = await ApiService.googleSso({
-        email: 'ca.sharma.professional@gmail.com',
-        name: 'CA Nitin Sharma',
-        avatar: 'NS'
+        email: 'ca.partner@firm.in',
+        name: 'CA Partner',
+        avatar: 'CA'
       });
 
       if (res.needsFirmSetup) {
         state.authTab = 'register';
-        state.regPartnerName = res.name || 'CA Nitin Sharma';
-        state.regEmail = res.email || 'ca.sharma.professional@gmail.com';
+        state.regPartnerName = res.name || 'CA Partner';
+        state.regEmail = res.email || 'ca.partner@firm.in';
         methods.setAuthAlert('Google Workspace identity verified! Please enter your CA Firm Legal Name & ICAI FRN to complete station setup.', 'success');
         methods.showToast('Google verified! Please complete Firm details.', 'info');
         return;
@@ -696,22 +545,18 @@ methods = {
   },
 
   async submitDemoLogin() {
-    methods.showLoader('Authorizing Demo CA Station...', 'Loading Sharma & Associates (FRN: 014529N)...');
+    methods.showLoader('Authorizing Evaluation Station...', 'Validating credentials against PostgreSQL database...');
     try {
-      methods.setAuthAlert('Initializing Demo CA Station (Sharma & Associates)...', 'info');
-      const res = await ApiService.login('sharma.ca@firm.in', 'CAPartner@2026');
-      methods.applyAuthResponse(res, '✓ Demo Station Authorized: Sharma & Associates (FRN: 014529N).');
-      methods.showToast('Demo Station Loaded: Sharma & Associates', 'success');
-    } catch {
-      // Fallback
-      state.isLoggedIn = true;
-      methods.applyAuthResponse({
-        user: { fullName: 'CA Nitin Sharma', email: 'sharma.ca@firm.in', avatar: 'NS', firmId: 'f1111111-1111-1111-1111-111111111111' },
-        firm: { firmName: 'Sharma & Associates', frn: '014529N', city: 'New Delhi', contactPhone: '+919876543210' },
-        subscription: { planTier: 'FIRM_PRO', scansQuota: 2500, scansUsed: 42, status: 'ACTIVE' },
-        token: 'gst_jwt_demo_session'
-      }, '✓ Demo Station Loaded.');
-      methods.showToast('Demo Station Loaded: Sharma & Associates', 'success');
+      methods.setAuthAlert('Initializing CA Station with PostgreSQL credentials...', 'info');
+      await appContext.login('sharma.ca@firm.in', 'CAPartner@2026', true);
+      methods.syncFromAppContext();
+      methods.enforceViewportState(true);
+      const firmName = state.firm?.firmName || state.user?.firmName || 'Authorized Firm';
+      methods.setAuthAlert(`✓ Station Authorized: ${firmName}.`, 'success');
+      methods.showToast(`Station Loaded: ${firmName}`, 'success');
+    } catch (err) {
+      methods.setAuthAlert(err?.message || 'Failed to authenticate station.', 'error');
+      methods.showToast(err?.message || 'Authentication failed', 'error');
     } finally {
       methods.hideLoader();
     }
@@ -726,17 +571,17 @@ methods = {
     const cityEl = document.getElementById('reg-city');
     const passEl = document.getElementById('reg-password');
 
-    const firmName = firmEl ? firmEl.value.trim() : (state.regFirmName || 'Singhal & Associates');
-    const frn = frnEl ? frnEl.value.trim().toUpperCase() : (state.regFrn || '008765N');
-    const partnerName = partnerEl ? partnerEl.value.trim() : (state.regPartnerName || 'CA Rajesh Singhal');
-    const email = emailEl ? emailEl.value.trim().toLowerCase() : (state.regEmail || 'partner@singhal-ca.in');
-    const contactPhone = phoneEl ? phoneEl.value.trim() : (state.regPhone || '9812345678');
-    const city = cityEl ? cityEl.value.trim() : (state.regCity || 'New Delhi');
-    const password = passEl ? passEl.value : (state.regPassword || 'Pass@2026!');
+    const firmName = firmEl ? firmEl.value.trim() : (state.regFirmName || '');
+    const frn = frnEl ? frnEl.value.trim().toUpperCase() : (state.regFrn || '');
+    const partnerName = partnerEl ? partnerEl.value.trim() : (state.regPartnerName || '');
+    const email = emailEl ? emailEl.value.trim().toLowerCase() : (state.regEmail || '');
+    const contactPhone = phoneEl ? phoneEl.value.trim() : (state.regPhone || '');
+    const city = cityEl ? cityEl.value.trim() : (state.regCity || '');
+    const password = passEl ? passEl.value : (state.regPassword || '');
 
-    if (!firmName || !frn || !email) {
-      methods.setAuthAlert('Please fill required fields: CA Firm Legal Name, ICAI FRN, and Official Email.', 'error');
-      methods.showToast('Please fill all required fields.', 'error');
+    if (!firmName || !frn || !partnerName || !email || !password) {
+      methods.setAuthAlert('Please fill required fields: CA Firm Legal Name, ICAI FRN, Partner Name, Official Email, and Password.', 'error');
+      methods.showToast('Please fill all required registration fields.', 'error');
       return;
     }
 
@@ -765,14 +610,20 @@ methods = {
 
   async submitForgotPasswordOtp() {
     const targetEl = document.getElementById('forgot-target-input');
-    const target = (targetEl && targetEl.value.trim()) ? targetEl.value.trim() : (state.forgotTarget || 'sharma.ca@firm.in');
+    const target = (targetEl && targetEl.value.trim()) ? targetEl.value.trim() : (state.forgotTarget || '');
+
+    if (!target) {
+      methods.setAuthAlert('Please enter your registered email or mobile number.', 'error');
+      methods.showToast('Email or mobile number is required.', 'error');
+      return;
+    }
 
     try {
       methods.setAuthAlert('Dispatching password reset OTP to ' + target + '...', 'info');
       const res = await ApiService.forgotPassword(target);
       state.forgotOtpSent = true;
       state.forgotTarget = target;
-      state.forgotDevOtp = res.devOtp || '123456';
+      state.forgotDevOtp = res.devOtp || '';
       methods.setAuthAlert(`Password reset OTP: ${res.devOtp} dispatched to ${target}.`, 'success');
       methods.showToast(`Reset OTP: ${res.devOtp}`, 'info');
     } catch (err) {
@@ -787,7 +638,13 @@ methods = {
 
     const emailOrPhone = targetEl ? targetEl.value.trim() : state.forgotTarget;
     const otp = otpEl ? otpEl.value.trim() : state.forgotDevOtp;
-    const newPassword = newPassEl ? newPassEl.value : 'CAPartner@2026';
+    const newPassword = newPassEl ? newPassEl.value : '';
+
+    if (!emailOrPhone || !otp || !newPassword) {
+      methods.setAuthAlert('Please enter email/phone, OTP, and your new password.', 'error');
+      methods.showToast('All fields are required.', 'error');
+      return;
+    }
 
     try {
       methods.setAuthAlert('Validating OTP and re-hashing password with PBKDF2...', 'info');
@@ -804,30 +661,13 @@ methods = {
   async handleSignOut() {
     methods.showLoader('Signing Out of CA Station...', 'Clearing JWT session tokens and locking terminal (DPDP Act 2023)...');
     try {
-      await new Promise(r => setTimeout(r, 600));
-      ApiService.logout();
-      state.isLoggedIn = false;
+      await new Promise(r => setTimeout(r, 300));
+      appContext.logout();
+      methods.syncFromAppContext();
+      methods.enforceViewportState(false);
       state.authTab = 'login';
       state.authOtpSent = false;
       state.forgotOtpSent = false;
-      
-      // Strict Viewport State Enforcement
-      if (typeof document !== 'undefined') {
-        const rootEl = document.getElementById('enterprise-app-root');
-        const authEl = document.getElementById('ca-auth-portal-viewport');
-        const dashEl = document.getElementById('ca-dashboard-viewport');
-        if (rootEl) {
-          rootEl.classList.remove('is-authenticated');
-          rootEl.classList.add('is-anonymous');
-        }
-        if (authEl) {
-          authEl.style.setProperty('display', 'flex', 'important');
-        }
-        if (dashEl) {
-          dashEl.style.setProperty('display', 'none', 'important');
-        }
-      }
-
       methods.setAuthAlert('Signed out successfully from CA Station. Terminal session locked.', 'info');
       methods.showToast('Signed out of CA Station.', 'info');
     } finally {
@@ -891,29 +731,20 @@ methods = {
       alert('Please enter your review feedback.');
       return;
     }
-    const author = state.user?.partnerName || state.reviewAuthor || 'CA Nitin Sharma, FCA';
-    const firm = state.user?.firmName || (state.user?.frn ? 'Sharma & Associates (FRN: ' + state.user.frn + ')' : 'Sharma & Associates');
+    const author = state.user?.partnerName || state.user?.name || 'Chartered Accountant';
+    const firm = state.user?.firmName || state.firm?.firmName || 'CA Firm';
+    const city = state.firm?.city || 'India';
     
     try {
       const created = await ApiService.submitReview({
         author: author,
         firm: firm,
-        city: 'New Delhi',
+        city: city,
         rating: state.reviewRating || 5,
         comment: comment
       });
       if (created) {
         state.reviews = [created, ...state.reviews];
-      } else {
-        state.reviews = [{
-          id: 'rev-' + Date.now(),
-          author: author,
-          firm: firm,
-          city: 'New Delhi',
-          rating: state.reviewRating || 5,
-          date: 'Just now',
-          comment: comment
-        }, ...state.reviews];
       }
       if (textarea) textarea.value = '';
       state.reviewComment = '';
@@ -939,10 +770,10 @@ methods = {
     await PaymentService.startCheckout({
       planTier: tier,
       amount: amount,
-      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
-      firmName: state.user?.firmName || 'Sharma & Associates',
-      email: state.user?.email || 'sharma.ca@firm.in',
-      phone: state.user?.contactPhone || '+919876543200',
+      partnerName: state.user?.partnerName || state.user?.name || '',
+      firmName: state.user?.firmName || state.firm?.firmName || '',
+      email: state.user?.email || '',
+      phone: state.user?.contactPhone || state.firm?.contactPhone || '',
       firmId: state.user?.firmId,
       onSuccess: (res) => {
         state.subscription.currentPlan = planName;
@@ -965,10 +796,10 @@ methods = {
     await PaymentService.startCheckout({
       planTier: 'SURGE_PACK',
       amount: 499,
-      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
-      firmName: state.user?.firmName || 'Sharma & Associates',
-      email: state.user?.email || 'sharma.ca@firm.in',
-      phone: state.user?.contactPhone || '+919876543200',
+      partnerName: state.user?.partnerName || state.user?.name || '',
+      firmName: state.user?.firmName || state.firm?.firmName || '',
+      email: state.user?.email || '',
+      phone: state.user?.contactPhone || state.firm?.contactPhone || '',
       firmId: state.user?.firmId,
       onSuccess: (res) => {
         state.subscription.scansTotal = (state.subscription.scansTotal || 2500) + 100;
@@ -1060,16 +891,22 @@ methods = {
 
       state.scanStatusText = 'Evaluating Section 16(2)(aa) statutory match on local API...';
       
-      const invNo = ocrData?.invoice_number || ('INV/26/' + Math.floor(100 + Math.random() * 900));
-      const gstin = ocrData?.vendor_gstin || '07AAACA1234F1Z8';
-      const taxableVal = ocrData?.taxable_value || 245000;
-      const taxAmt = ocrData?.total_tax || 44100;
-      const vName = 'Apex Industrial Steels';
+      if (!ocrData) {
+        state.isScanning = false;
+        state.isScanModalOpen = false;
+        methods.showToast('No readable invoice content detected in scan.', 'error');
+        return;
+      }
+      const invNo = ocrData.invoice_number || ('INV/' + Date.now().toString().slice(-6));
+      const gstin = ocrData.vendor_gstin || '';
+      const taxableVal = Number(ocrData.taxable_value || 0);
+      const taxAmt = Number(ocrData.total_tax || 0);
+      const vName = ocrData.vendor_name || 'Vendor';
 
       const res = await ApiService.reconcileScan({
         vendorName: vName,
         vendorGstin: gstin,
-        vendorPhone: '+919876543210',
+        vendorPhone: ocrData.vendor_phone || '',
         invoiceNumber: invNo,
         taxableValue: taxableVal,
         totalTax: taxAmt,
@@ -1080,7 +917,7 @@ methods = {
         id: 'inv-' + Date.now(),
         vendorName: vName,
         vendorGstin: gstin,
-        vendorPhone: '+919876543210',
+        vendorPhone: ocrData.vendor_phone || '',
         invoiceNumber: invNo,
         invoiceDate: ocrData?.invoice_date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
         taxableValue: taxableVal,
@@ -1107,35 +944,35 @@ methods = {
   },
 
   getFirmDisplayName() {
-    const raw = state.user?.firmName || state.firm?.firmName || state.firm?.name || 'Sharma & Associates';
+    const raw = state.user?.firmName || state.firm?.firmName || state.firm?.name || 'CA Station';
     return raw.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   },
 
   getSelectedClientShortTitle() {
     const curr = methods.getSelectedClient() || {};
-    const raw = curr.tradeName || curr.legalName || 'Rajesh Trading Co.';
+    const raw = curr.tradeName || curr.legalName || 'Client Portfolio';
     return raw.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   },
 
   downloadVendorNoticePdf(vendorName, invoiceNumber, blockedItc, vendorGstin, invoiceDate) {
     const firm = {
       firmName: methods.getFirmDisplayName(),
-      frn: state.user?.frn || state.firm?.frn || '014529N',
-      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
-      city: state.firm?.city || 'New Delhi'
+      frn: state.user?.frn || state.firm?.frn || '',
+      partnerName: state.user?.partnerName || state.user?.name || 'Chartered Accountant',
+      city: state.firm?.city || 'India'
     };
     const curr = methods.getSelectedClient() || {};
     const client = {
-      tradeName: curr.tradeName || 'Rajesh Trading Co.',
-      legalName: curr.legalName || 'Rajesh Trading Private Limited',
-      gstin: curr.gstin || '07AAAAA0000A1Z5'
+      tradeName: curr.tradeName || 'Taxpayer Client',
+      legalName: curr.legalName || curr.tradeName || '',
+      gstin: curr.gstin || ''
     };
     const invRecord = {
       id: `inv-${invoiceNumber || Date.now()}`,
       vendorName: vendorName || 'Defaulting Supplier',
-      vendorGstin: vendorGstin || '07AAACA1234F1Z8',
+      vendorGstin: vendorGstin || '',
       invoiceNumber: invoiceNumber || 'INV-001',
-      invoiceDate: invoiceDate || 'Sep 2026',
+      invoiceDate: invoiceDate || 'Current Period',
       taxableValue: Math.round(((blockedItc || 0) / 0.18) * 100) / 100,
       booksTax: blockedItc || 0,
       portalTax: '0.00 (Missing)',
@@ -1149,15 +986,15 @@ methods = {
   downloadAllNoticesPdf() {
     const firm = {
       firmName: methods.getFirmDisplayName(),
-      frn: state.user?.frn || state.firm?.frn || '014529N',
-      partnerName: state.user?.partnerName || 'CA Nitin Sharma',
-      city: state.firm?.city || 'New Delhi'
+      frn: state.user?.frn || state.firm?.frn || '',
+      partnerName: state.user?.partnerName || state.user?.name || 'Chartered Accountant',
+      city: state.firm?.city || 'India'
     };
     const curr = methods.getSelectedClient() || {};
     const client = {
-      tradeName: curr.tradeName || 'Rajesh Trading Co.',
-      legalName: curr.legalName || 'Rajesh Trading Private Limited',
-      gstin: curr.gstin || '07AAAAA0000A1Z5'
+      tradeName: curr.tradeName || 'Taxpayer Client',
+      legalName: curr.legalName || curr.tradeName || '',
+      gstin: curr.gstin || ''
     };
     NoticePdfService.openBatchPrintableNoticePdf(state.invoices, firm, client);
     methods.showToast('Batch Statutory Notice PDF compiled.', 'info');
@@ -1176,20 +1013,20 @@ methods = {
   dispatchEmailNotice(vendorName, invoiceNumber, blockedItc, vendorGstin, invoiceDate, vendorEmail) {
     const firm = {
       firmName: methods.getFirmDisplayName(),
-      frn: state.user?.frn || state.firm?.frn || '014529N',
-      partnerName: state.user?.partnerName || 'CA Nitin Sharma'
+      frn: state.user?.frn || state.firm?.frn || '',
+      partnerName: state.user?.partnerName || state.user?.name || 'Chartered Accountant'
     };
     const curr = methods.getSelectedClient() || {};
     const client = {
-      tradeName: curr.tradeName || 'Rajesh Trading Co.',
-      gstin: curr.gstin || '07AAAAA0000A1Z5'
+      tradeName: curr.tradeName || 'Taxpayer Client',
+      gstin: curr.gstin || ''
     };
     const invRecord = {
       id: `inv-${invoiceNumber || Date.now()}`,
       vendorName: vendorName || 'Defaulting Supplier',
-      vendorGstin: vendorGstin || '07AAACA1234F1Z8',
+      vendorGstin: vendorGstin || '',
       invoiceNumber: invoiceNumber || 'INV-001',
-      invoiceDate: invoiceDate || 'Sep 2026',
+      invoiceDate: invoiceDate || 'Current Period',
       taxableValue: Math.round(((blockedItc || 0) / 0.18) * 100) / 100,
       booksTax: blockedItc || 0,
       portalTax: '0.00 (Missing)',
@@ -1264,28 +1101,55 @@ methods = {
   getSelectedClient() {
     const list = state.clientDropdownItems || [];
     return list.find(c => c.id === state.currentClientId) || list[0] || {
-      id: 'c1111111-1111-1111-1111-111111111111',
-      tradeName: 'Rajesh Trading Co.',
-      legalName: 'Rajesh Trading Private Limited',
-      gstin: '07AAAAA0000A1Z5',
-      pan: 'AAAAA0000A',
-      status: 'ACTION_REQUIRED',
-      pendingDiscrepancies: 2,
-      blockedItc: 49500
+      id: '',
+      tradeName: 'No Client Selected',
+      legalName: 'No Client Selected',
+      gstin: '—',
+      pan: '—',
+      status: 'COMPLIANT',
+      pendingDiscrepancies: 0,
+      blockedItc: 0
     };
   },
 
   renderClientDropdown() {
+    const items = state.clientDropdownItems || [];
+    const currentId = state.currentClientId;
+
+    // Direct DOM sync for sidebar & mobile select options
+    const sidebarSelect = document.getElementById('sidebar-client-select');
+    if (sidebarSelect) {
+      if (items.length === 0) {
+        sidebarSelect.innerHTML = '<option value="">No clients onboarded</option>';
+      } else {
+        sidebarSelect.innerHTML = items.map(c => 
+          `<option value="${c.id}" ${c.id === currentId ? 'selected' : ''}>${c.tradeName} • ${c.gstin} (${(c.blockedItc || 0) > 0 ? 'Action Required' : '100% Compliant'})</option>`
+        ).join('');
+      }
+      if (currentId) sidebarSelect.value = currentId;
+    }
+
+    const mobileSelect = document.querySelector('.mobile-client-select-overlay');
+    if (mobileSelect) {
+      if (items.length === 0) {
+        mobileSelect.innerHTML = '<option value="">No clients</option>';
+      } else {
+        mobileSelect.innerHTML = items.map(c => 
+          `<option value="${c.id}" ${c.id === currentId ? 'selected' : ''}>${c.tradeName}</option>`
+        ).join('');
+      }
+      if (currentId) mobileSelect.value = currentId;
+    }
+
     const container = document.getElementById('mu-client-dropdown-mount');
     if (!container) return;
 
     const curr = methods.getSelectedClient();
     const isCompliant = curr.status === 'COMPLIANT' || curr.blockedItc === 0;
     const themeClass = isCompliant ? 'theme-compliant' : 'theme-action';
-    const badgeText = isCompliant 
+    const badgeText = curr.id ? (isCompliant 
       ? '✓ 100% COMPLIANT' 
-      : `⚠ ACTION REQUIRED • ₹${methods.formatINR(curr.blockedItc)} BLOCKED`;
-    const items = state.clientDropdownItems || [];
+      : `⚠ ACTION REQUIRED • ₹${methods.formatINR(curr.blockedItc)} BLOCKED`) : 'ONBOARD CLIENT';
 
     container.innerHTML = `
       <div class="mu-dropdown client-mulan-dropdown ${themeClass} ${state.isClientDropdownOpen ? 'mu-open' : ''}">
@@ -1304,12 +1168,17 @@ methods = {
         </button>
 
         <div class="mu-dropdown-menu client-dropdown-menu ${state.isClientDropdownOpen ? 'is-visible' : ''}">
-          <div class="dropdown-menu-caption">
-            <span class="caption-title">ACTIVE AUDIT CLIENT PORTFOLIOS (${items.length})</span>
-            <span class="caption-hint">Multi-Tenant Section 16(2)(aa) Switcher</span>
+          <div class="dropdown-menu-caption" style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <span class="caption-title">ACTIVE AUDIT CLIENT PORTFOLIOS (${items.length})</span>
+              <span class="caption-hint">Multi-Tenant Section 16(2)(aa) Switcher</span>
+            </div>
+            <button type="button" class="mu-btn mu-btn-xs mu-btn-primary" onclick="window.__gstradar_open_new_client_modal(event)">
+              <i class="ph-bold ph-plus"></i> Onboard
+            </button>
           </div>
           <div class="dropdown-items-scroll">
-            ${items.map(c => {
+            ${items.length === 0 ? '<div class="p-3 text-center text-muted">No clients yet. Click Onboard to add one.</div>' : items.map(c => {
               const itemCompliant = c.status === 'COMPLIANT' || c.blockedItc === 0;
               const isSelected = c.id === state.currentClientId;
               const itemTag = itemCompliant 
@@ -1339,6 +1208,11 @@ methods = {
               `;
             }).join('')}
           </div>
+          <div class="dropdown-menu-footer" style="padding: 0.75rem; border-top: 0.0625rem solid var(--border-color, #e2e8f0); text-align: center;">
+            <button type="button" class="mu-btn mu-btn-sm mu-btn-outline" style="width: 100%;" onclick="window.__gstradar_open_new_client_modal(event)">
+              <i class="ph-bold ph-plus-circle"></i> + Onboard New Taxpayer Portfolio
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -1346,107 +1220,17 @@ methods = {
 
   async switchClient(clientId) {
     if (!clientId) return;
-    state.currentClientId = clientId;
     state.isClientDropdownOpen = false;
-
-    // Refresh client dropdown immediately
-    const curr = methods.getSelectedClient();
-    state.auditSummary.clientTitle = `${curr.tradeName} (${curr.gstin})`;
-    methods.renderClientDropdown();
-
-    // Instant DOM synchronization for sidebar, topbar breadcrumb, and mobile chip
-    const nameEl = document.getElementById('sidebar-client-name-display');
-    const gstinEl = document.getElementById('sidebar-client-gstin-display');
-    const selectEl = document.getElementById('sidebar-client-select');
-    if (nameEl) nameEl.textContent = curr.tradeName;
-    if (gstinEl) gstinEl.textContent = curr.gstin;
-    if (selectEl) selectEl.value = clientId;
-
-    const mobileNameEl = document.querySelector('.mobile-client-chip .client-short-name');
-    if (mobileNameEl) mobileNameEl.textContent = curr.tradeName;
-
-    const crumbClientEl = document.querySelector('.crumb-client');
-    if (crumbClientEl) {
-      crumbClientEl.textContent = curr.tradeName;
-      crumbClientEl.title = `${curr.tradeName} (${curr.gstin})`;
-    }
-
-    let loadedInvoices = [];
+    methods.showLoader('Loading Client Portfolio...', 'Querying client purchase ledger & Section 16(2)(aa) status from PostgreSQL...');
     try {
-      const invs = await ApiService.fetchSampleDiscrepancies(clientId);
-      if (invs && invs.length > 0) {
-        loadedInvoices = invs.map(i => ({
-          id: i.id,
-          vendorName: i.vendorName,
-          vendorGstin: i.vendorGstin,
-          vendorPhone: i.vendorPhone,
-          invoiceNumber: i.invoiceNumber,
-          invoiceDate: i.invoiceDate,
-          taxableValue: i.taxableValue,
-          booksTax: i.taxAmount,
-          portalTax: i.reconStatus === 'MATCHED' ? ('₹' + methods.formatINR(i.taxAmount)) : (i.reconStatus === 'RATE_MISMATCH' ? ('₹' + methods.formatINR(i.taxAmount - i.blockedItc)) : '0.00 (Missing)'),
-          status: i.reconStatus,
-          blockedItc: i.blockedItc,
-          notes: i.notes
-        }));
-      }
+      await appContext.selectClient(clientId);
+      methods.syncFromAppContext();
+      methods.showToast(`Active Client: ${state.currentClient?.tradeName || 'Taxpayer'}`, 'info');
     } catch (err) {
-      console.warn('Backend fetch sample discrepancies deferred:', err);
+      methods.showToast('Failed to switch client: ' + (err?.message || 'DB error'), 'error');
+    } finally {
+      methods.hideLoader();
     }
-
-    if (!loadedInvoices.length && clientDataMap[clientId]) {
-      const preset = clientDataMap[clientId];
-      loadedInvoices = preset.invoices;
-      state.auditSummary = { ...preset.auditSummary };
-    } else if (loadedInvoices.length) {
-      const totalTax = loadedInvoices.reduce((acc, i) => acc + (Number(i.booksTax) || 0), 0);
-      const blocked = loadedInvoices.reduce((acc, i) => acc + (Number(i.blockedItc) || 0), 0);
-      const eligible = totalTax - blocked;
-      const rate = totalTax > 0 ? ((eligible / totalTax) * 100).toFixed(1) + '%' : '100.0%';
-
-      state.auditSummary.totalItcAudited = '₹' + methods.formatINR(totalTax);
-      state.auditSummary.totalBlockedItc = '₹' + methods.formatINR(blocked);
-      state.auditSummary.eligibleItc = '₹' + methods.formatINR(eligible);
-      state.auditSummary.complianceRate = rate;
-    }
-
-    state.invoices = loadedInvoices;
-
-    // Direct DOM update for KPI metric cards
-    const kpiTotal = document.getElementById('kpi-total-itc');
-    const kpiBlocked = document.getElementById('kpi-blocked-itc');
-    const kpiEligible = document.getElementById('kpi-eligible-itc');
-    const kpiRate = document.getElementById('kpi-compliance-rate');
-    const kpiProgress = document.getElementById('kpi-progress-fill');
-    const kpiVouchers = document.getElementById('kpi-vouchers-subtext');
-    const kpiDiscrepancies = document.getElementById('kpi-discrepancies-subtext');
-
-    if (kpiTotal) kpiTotal.textContent = state.auditSummary.totalItcAudited;
-    if (kpiBlocked) kpiBlocked.textContent = state.auditSummary.totalBlockedItc;
-    if (kpiEligible) kpiEligible.textContent = state.auditSummary.eligibleItc;
-    if (kpiRate) kpiRate.textContent = state.auditSummary.complianceRate;
-    if (kpiProgress) kpiProgress.style.width = state.auditSummary.complianceRate;
-
-    const defectiveCount = state.invoices.filter(i => (i.blockedItc || 0) > 0).length;
-    if (kpiVouchers) kpiVouchers.textContent = `${state.invoices.length} Purchase Vouchers (Rule 36(4))`;
-    if (kpiDiscrepancies) {
-      kpiDiscrepancies.textContent = defectiveCount > 0 
-        ? `${defectiveCount} Defaulting Vendor${defectiveCount > 1 ? 's' : ''} Missing in 2B` 
-        : '0 Defaulting Vendors • 100% GSTR-2B Match';
-    }
-
-    // Sync blocked total on dropdown item
-    const dropItem = (state.clientDropdownItems || []).find(d => d.id === clientId);
-    if (dropItem) {
-      const blockedSum = state.invoices.reduce((acc, i) => acc + (Number(i.blockedItc) || 0), 0);
-      dropItem.blockedItc = blockedSum;
-      dropItem.status = blockedSum === 0 ? 'COMPLIANT' : 'ACTION_REQUIRED';
-      methods.renderClientDropdown();
-    }
-
-    methods.mountReconGrid();
-    methods.renderMobileInvoiceCards();
-    methods.showToast(`Active Client: ${curr.tradeName}`, 'info');
   },
 
   triggerPurchaseRegisterUpload() {
@@ -1551,24 +1335,40 @@ methods = {
   },
 
   exportPdf() {
-    const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+    const clientId = state.currentClientId;
+    if (!clientId) {
+      methods.showToast('Please select a client portfolio first.', 'error');
+      return;
+    }
     window.open(ApiService.getPdfReportUrl(clientId), '_blank');
   },
 
   exportHtml() {
-    const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+    const clientId = state.currentClientId;
+    if (!clientId) {
+      methods.showToast('Please select a client portfolio first.', 'error');
+      return;
+    }
     window.open(ApiService.getHtmlAuditSheetUrl(clientId), '_blank');
   },
 
   exportWorkpaper() {
-    const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+    const clientId = state.currentClientId;
+    if (!clientId) {
+      methods.showToast('Please select a client portfolio first.', 'error');
+      return;
+    }
     window.open(ApiService.getCsvExportUrl(clientId), '_blank');
   },
 
   async handleEmailClientWorkpaper() {
-    const clientId = state.currentClientId || 'c1111111-1111-1111-1111-111111111111';
+    const clientId = state.currentClientId;
+    if (!clientId) {
+      methods.showToast('Please select a client portfolio first.', 'error');
+      return;
+    }
     const curr = methods.getSelectedClient() || {};
-    const defaultEmail = `accounts@${(curr.tradeName || 'client').toLowerCase().replace(/[^a-z0-9]/g, '')}.in`;
+    const defaultEmail = curr.tradeName ? `accounts@${curr.tradeName.toLowerCase().replace(/[^a-z0-9]/g, '')}.in` : '';
     const targetEmail = prompt(`Enter client accounts email to send Section 16(2)(aa) Workpaper PDF:`, defaultEmail);
     if (!targetEmail || !targetEmail.trim()) return;
 
@@ -1587,11 +1387,11 @@ methods = {
       const mailtoUrl = ApiService.createClientReportEmailUrl(
         targetEmail.trim(), 
         curr.tradeName || 'Client',
-        'September 2026',
-        state.auditSummary?.totalBlockedItc || 49500,
-        state.auditSummary?.eligibleItc || 73800,
-        state.user?.firmName || 'Sharma & Associates',
-        state.user?.frn || '014529N'
+        state.auditSummary?.auditPeriod || 'Current Period',
+        state.auditSummary?.totalBlockedItc || '₹0.00',
+        state.auditSummary?.eligibleItc || '₹0.00',
+        state.user?.firmName || state.firm?.firmName || 'CA Firm',
+        state.user?.frn || state.firm?.frn || ''
       );
       window.open(mailtoUrl, '_blank');
       methods.showToast('Opened statutory mailto draft in your mail app.', 'info');
@@ -1624,7 +1424,7 @@ methods = {
           title: 'Vendor Legal Name & GSTIN', 
           sortable: true, 
           filterable: true, 
-          width: '280px',
+          width: '17.5rem',
           template: (row) => {
             return '<div class="grid-vendor-cell">' +
                    '<strong class="grid-vendor-title">' + row.vendorName + '</strong>' +
@@ -1637,22 +1437,22 @@ methods = {
           title: 'Invoice #', 
           sortable: true, 
           filterable: true, 
-          width: '130px',
+          width: '8.125rem',
           template: (row) => '<span class="font-mono font-bold text-slate-800">' + row.invoice + '</span>'
         },
-        { field: 'date', title: 'Date', sortable: true, width: '120px' },
+        { field: 'date', title: 'Date', sortable: true, width: '7.5rem' },
         { 
           field: 'booksTax', 
           title: 'Books Tax (₹)', 
           sortable: true, 
-          width: '130px',
+          width: '8.125rem',
           template: (row) => '<span class="font-mono font-bold">' + row.booksTax + '</span>'
         },
         { 
           field: 'portalTax', 
           title: '2B Portal (₹)', 
           sortable: true, 
-          width: '130px',
+          width: '8.125rem',
           template: (row) => '<span class="font-mono text-slate-700">' + row.portalTax + '</span>'
         },
         { 
@@ -1660,7 +1460,7 @@ methods = {
           title: 'Statutory Status', 
           sortable: true, 
           filterable: true, 
-          width: '150px',
+          width: '9.375rem',
           template: (row) => {
             return '<span class="status-pill status-' + row.status + '">' + row.status + '</span>';
           }
@@ -1669,7 +1469,7 @@ methods = {
           field: 'blockedItc', 
           title: 'Blocked ITC (₹)', 
           sortable: true, 
-          width: '140px',
+          width: '8.75rem',
           template: (row) => {
             const isBlocked = row.rawBlockedItc > 0;
             const cls = isBlocked ? 'text-red font-bold font-mono' : 'text-green font-mono';
@@ -1680,7 +1480,7 @@ methods = {
           field: 'action',
           title: 'Recovery Action',
           sortable: false,
-          width: '195px',
+          width: '12.1875rem',
           template: (row) => {
             if (row.rawBlockedItc > 0) {
               return '<div class="grid-actions-dual">' +
@@ -1798,7 +1598,7 @@ methods = {
           title: 'Taxpayer Entity', 
           sortable: true, 
           filterable: true,
-          width: '240px',
+          width: '15rem',
           template: (r) => '<strong>' + r.name + '</strong>'
         },
         { 
@@ -1806,17 +1606,17 @@ methods = {
           title: 'GSTIN', 
           sortable: true, 
           filterable: true,
-          width: '180px',
+          width: '11.25rem',
           template: (r) => '<span class="font-mono text-teal font-bold">' + r.gstin + '</span>'
         },
-        { field: 'contact', title: 'Authorized Signatory', sortable: true, width: '170px' },
-        { field: 'phone', title: 'Contact Phone', width: '130px' },
-        { field: 'freq', title: 'Filing Cycle', sortable: true, width: '120px' },
+        { field: 'contact', title: 'Authorized Signatory', sortable: true, width: '10.625rem' },
+        { field: 'phone', title: 'Contact Phone', width: '8.125rem' },
+        { field: 'freq', title: 'Filing Cycle', sortable: true, width: '7.5rem' },
         { 
           field: 'status', 
           title: 'Portal Status', 
           sortable: true, 
-          width: '140px',
+          width: '8.75rem',
           template: (r) => r.status === 'COMPLIANT' || r.status === '100% Compliant' 
             ? '<span class="status-pill status-MATCHED">100% COMPLIANT</span>' 
             : '<span class="status-pill status-NOT_IN_2B">ACTION REQUIRED</span>'
@@ -1824,7 +1624,7 @@ methods = {
         {
           field: 'action',
           title: 'CA Action',
-          width: '140px',
+          width: '8.75rem',
           template: (r) => '<button type="button" class="mu-btn mu-btn-sm mu-btn-primary" onclick="window.__gstradar_switch_client(\'' + r.id + '\'); window._gstradarMethods.showReconTab();"><i class="ph-bold ph-arrow-right"></i> Audit Client</button>'
         }
       ],
@@ -1841,15 +1641,15 @@ methods = {
     new MuGrid(target, {
       data: state.auditLogs,
       columns: [
-        { field: 'timestamp', title: 'Timestamp', sortable: true, width: '180px' },
-        { field: 'action', title: 'Compliance Action', sortable: true, filterable: true, width: '200px' },
-        { field: 'performedBy', title: 'Auditor ID', sortable: true, width: '160px' },
-        { field: 'details', title: 'Audit Verification Details', sortable: false, width: '320px' },
+        { field: 'timestamp', title: 'Timestamp', sortable: true, width: '11.25rem' },
+        { field: 'action', title: 'Compliance Action', sortable: true, filterable: true, width: '12.5rem' },
+        { field: 'performedBy', title: 'Auditor ID', sortable: true, width: '10rem' },
+        { field: 'details', title: 'Audit Verification Details', sortable: false, width: '20rem' },
         { 
           field: 'hash', 
           title: 'SHA-256 Cryptographic Hash', 
           sortable: false, 
-          width: '200px',
+          width: '12.5rem',
           template: (r) => '<span class="font-mono font-xs text-muted">' + r.hash + '</span>'
         }
       ],
@@ -1860,60 +1660,8 @@ methods = {
 
   async syncWithBackend() {
     try {
-      const clients = await ApiService.fetchClients();
-      if (clients && clients.length > 0) {
-        state.clients = clients.map(c => ({
-          id: c.id,
-          name: c.tradeName,
-          gstin: c.gstin,
-          contactPerson: c.legalName,
-          phone: c.contactPhone,
-          filingFrequency: 'Monthly (GSTR-1 & 3B)',
-          portalSyncStatus: c.status
-        }));
-        state.currentClientId = clients[0].id;
-        state.currentClient = state.clients[0];
-      }
-
-      const disc = await ApiService.fetchSampleDiscrepancies(state.currentClientId);
-      if (disc && disc.length > 0) {
-        state.invoices = disc.map(d => ({
-          id: d.id,
-          vendorName: d.vendorName,
-          vendorGstin: d.vendorGstin,
-          vendorPhone: d.vendorPhone,
-          invoiceNumber: d.invoiceNumber,
-          invoiceDate: d.invoiceDate,
-          taxableValue: d.taxableValue,
-          booksTax: d.taxAmount,
-          portalTax: d.reconStatus === 'MATCHED' ? methods.formatINR(d.taxAmount) : '0.00 (Missing)',
-          status: d.reconStatus,
-          blockedItc: d.blockedItc,
-          notes: d.notes
-        }));
-      }
-
-      const sub = await ApiService.fetchSubscription();
-      if (sub) {
-        state.subscription.currentPlan = sub.planTier === 'FIRM_PRO' ? 'Firm Pro Plan' : sub.planTier;
-        state.subscription.scansTotal = sub.scansQuota;
-        state.subscription.scansUsed = sub.scansUsed;
-        state.subscription.status = sub.status;
-      }
-
-      const revs = await ApiService.fetchReviews();
-      if (revs && revs.length > 0) {
-        state.reviews = revs;
-        methods.renderReviews();
-      }
-
-      // Fetch dedicated MulanUI client dropdown items from ApiService
-      const dropdownItems = await ApiService.fetchClientsDropdown();
-      if (dropdownItems && dropdownItems.length > 0) {
-        state.clientDropdownItems = dropdownItems;
-      }
-      methods.renderClientDropdown();
-      methods.mountReconGrid();
+      await appContext.loadAllDatabaseData();
+      methods.syncFromAppContext();
     } catch (err) {
       console.warn('Backend sync deferred:', err);
     }
@@ -1941,6 +1689,17 @@ if (typeof window !== 'undefined') {
     if (e) e.stopPropagation();
     methods.switchClient(clientId);
   };
+  window.__gstradar_open_new_client_modal = (e) => {
+    if (e) e.stopPropagation();
+    state.isClientDropdownOpen = false;
+    methods.openNewClientModal();
+  };
+  window.__gstradar_close_new_client_modal = () => {
+    methods.closeNewClientModal();
+  };
+  window.__gstradar_submit_create_client = () => {
+    methods.submitCreateClient();
+  };
 
   // Close MulanUI dropdown on outside click
   document.addEventListener('click', (e) => {
@@ -1951,11 +1710,24 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Initial launch: Always open unified Login & Sign Up page first
-setTimeout(() => {
-  state.isLoggedIn = false;
-  state.authTab = 'login';
-}, 60);
+// Initial launch: Strict secure boot
+// Default landing view is unauthenticated login terminal.
+// If valid JWT session exists in local station storage, securely authenticate against PostgreSQL and load that CA's dashboard.
+setTimeout(async () => {
+  try {
+    const isAuth = await appContext.init();
+    if (isAuth) {
+      methods.syncFromAppContext();
+      methods.enforceViewportState(true);
+    } else {
+      methods.enforceViewportState(false);
+      state.authTab = 'login';
+    }
+  } catch {
+    methods.enforceViewportState(false);
+    state.authTab = 'login';
+  }
+}, 50);
 </mu>
 <mu-template>
   <div class="enterprise-app-root ${state.isLoggedIn ? 'is-authenticated' : 'is-anonymous'}" id="enterprise-app-root">
@@ -2037,7 +1809,7 @@ setTimeout(() => {
         <!-- RIGHT CONSOLE PANEL (Interactive Auth Terminal for Web & Mobile) -->
         <div class="auth-console-panel">
 
-          <!-- Mobile Brand Banner (Visible only on mobile screens < 1024px) -->
+          <!-- Mobile Brand Banner (Visible only on mobile screens < 64rem) -->
           <div class="auth-mobile-header">
             <div class="mobile-auth-logo">
               <svg width="34" height="34" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2087,14 +1859,14 @@ setTimeout(() => {
           <div class="auth-form-card">
             <div class="form-group">
               <label><i class="ph-bold ph-envelope"></i> Official CA Partner Email or FRN</label>
-              <input type="email" id="auth-email-input" class="auth-input font-medium" placeholder="partner@sharma-ca.in" value="${state.authEmail || 'sharma.ca@firm.in'}">
+              <input type="email" id="auth-email-input" class="auth-input font-medium" placeholder="partner@firm.in" value="${state.authEmail || ''}">
             </div>
             <div class="form-group">
               <div class="label-with-action">
                 <label><i class="ph-bold ph-lock"></i> Station Password</label>
                 <button type="button" class="btn-text-link" mu-click="methods.setAuthTabForgot">Forgot Password?</button>
               </div>
-              <input type="password" id="auth-password-input" class="auth-input font-mono" placeholder="Enter station password" value="${state.authPassword || 'CAPartner@2026'}">
+              <input type="password" id="auth-password-input" class="auth-input font-mono" placeholder="Enter station password" value="${state.authPassword || ''}">
             </div>
             
             <div class="remember-row">
@@ -2128,7 +1900,7 @@ setTimeout(() => {
               <!-- 1-Click CA Partner Demo -->
               <button type="button" class="mu-btn btn-demo-quick" mu-click="methods.submitDemoLogin">
                 <i class="ph-bold ph-lightning text-amber"></i>
-                <span>1-Click Demo: Sharma & Associates (FRN: 014529N)</span>
+                <span>1-Click Evaluation Station (Database Seed)</span>
               </button>
             </div>
 
@@ -2146,7 +1918,7 @@ setTimeout(() => {
               <label><i class="ph-bold ph-device-mobile"></i> Registered CA Mobile Number</label>
               <div class="mobile-input-group">
                 <span class="mobile-prefix">+91</span>
-                <input type="tel" id="auth-mobile-input" class="auth-input font-mono" placeholder="9876543210" maxlength="10" value="${state.authMobile || '9876543210'}">
+                <input type="tel" id="auth-mobile-input" class="auth-input font-mono" placeholder="9876543210" maxlength="10" value="${state.authMobile || ''}">
                 <button type="button" class="mu-btn mu-btn-sm mu-btn-outline btn-send-otp" mu-click="methods.submitSendOtp">
                   <i class="ph-bold ph-paper-plane-tilt"></i>
                   <span>${state.authOtpSent ? 'Resend' : 'Send OTP'}</span>
@@ -2177,7 +1949,7 @@ setTimeout(() => {
         <div class="auth-tab-content" style="display: ${state.authTab === 'register' ? 'block' : 'none'};">
           <div class="auth-form-card">
             <!-- Google Sign Up Button -->
-            <div class="fast-access-buttons" style="margin-bottom: 16px;">
+            <div class="fast-access-buttons" style="margin-bottom: 1rem;">
               <button type="button" class="mu-btn btn-google-sso" mu-click="methods.submitGoogleSso">
                 <svg width="18" height="18" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"></path>
@@ -2189,7 +1961,7 @@ setTimeout(() => {
               </button>
             </div>
 
-            <div class="auth-divider" style="margin-bottom: 16px;">
+            <div class="auth-divider" style="margin-bottom: 1rem;">
               <span>OR REGISTER WITH ICAI CREDENTIALS</span>
             </div>
 
@@ -2222,13 +1994,13 @@ setTimeout(() => {
               </div>
               <div class="form-group">
                 <label><i class="ph-bold ph-map-pin"></i> City / State</label>
-                <input type="text" id="reg-city" class="auth-input" placeholder="Mumbai, Maharashtra" value="${state.regCity || 'New Delhi'}">
+                <input type="text" id="reg-city" class="auth-input" placeholder="e.g. Mumbai, Maharashtra" value="${state.regCity || ''}">
               </div>
             </div>
 
             <div class="form-group">
               <label><i class="ph-bold ph-lock-key"></i> Station Password (PBKDF2 Encrypted in DB)</label>
-              <input type="password" id="reg-password" class="auth-input font-mono" placeholder="Minimum 8 characters" value="${state.regPassword || 'Singhal@2026!'}">
+              <input type="password" id="reg-password" class="auth-input font-mono" placeholder="Minimum 8 characters" value="${state.regPassword || ''}">
             </div>
 
             <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" mu-click="methods.submitRegister">
@@ -2249,7 +2021,7 @@ setTimeout(() => {
             <div class="form-group">
               <label><i class="ph-bold ph-envelope"></i> Enter Registered Email or Mobile</label>
               <div class="mobile-input-group">
-                <input type="text" id="forgot-target-input" class="auth-input" placeholder="partner@sharma-ca.in or 9876543210" value="${state.forgotTarget || 'sharma.ca@firm.in'}">
+                <input type="text" id="forgot-target-input" class="auth-input" placeholder="partner@firm.in or 9876543210" value="${state.forgotTarget || ''}">
                 <button type="button" class="mu-btn mu-btn-sm mu-btn-outline" mu-click="methods.submitForgotPasswordOtp">
                   <i class="ph-bold ph-paper-plane-tilt"></i>
                   <span>Send OTP</span>
@@ -2264,7 +2036,7 @@ setTimeout(() => {
 
             <div class="form-group" style="display: ${state.forgotOtpSent ? 'block' : 'none'};">
               <label><i class="ph-bold ph-lock"></i> Set New Secure Station Password</label>
-              <input type="password" id="forgot-new-password" class="auth-input font-mono" placeholder="Enter new password" value="CAPartner@2026">
+              <input type="password" id="forgot-new-password" class="auth-input font-mono" placeholder="Enter new password" value="">
             </div>
 
             <button type="button" class="mu-btn mu-btn-primary w-full btn-auth-action" style="display: ${state.forgotOtpSent ? 'flex' : 'none'};" mu-click="methods.submitResetPassword">
@@ -2282,7 +2054,7 @@ setTimeout(() => {
     <!-- MAIN DASHBOARD VIEWPORT (Visible only when Authenticated) -->
     <div id="ca-dashboard-viewport" class="ca-dashboard-viewport" style="display: ${state.isLoggedIn ? 'flex' : 'none'};">
 
-      <!-- ENTERPRISE DESKTOP SIDEBAR (Visible on Web >= 1024px, hidden on Mobile) -->
+      <!-- ENTERPRISE DESKTOP SIDEBAR (Visible on Web >= 64rem, hidden on Mobile) -->
       <aside class="ca-desktop-sidebar">
         <!-- Sidebar Brand Header -->
         <div class="sidebar-brand-header">
@@ -2323,15 +2095,13 @@ setTimeout(() => {
           <div class="client-selector-inner">
             <i class="ph-bold ph-buildings text-teal"></i>
             <div class="selector-text-box">
-              <div class="selector-client-name" id="sidebar-client-name-display">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'Rajesh Trading Co.'}</div>
-              <div class="selector-client-gstin font-mono" id="sidebar-client-gstin-display">${(methods.getSelectedClient() && methods.getSelectedClient().gstin) || '07AAAAA0000A1Z5'}</div>
+              <div class="selector-client-name" id="sidebar-client-name-display">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'No Client Selected'}</div>
+              <div class="selector-client-gstin font-mono" id="sidebar-client-gstin-display">${(methods.getSelectedClient() && methods.getSelectedClient().gstin) || ''}</div>
             </div>
             <i class="ph-bold ph-caret-up-down text-muted"></i>
           </div>
           <select id="sidebar-client-select" class="sidebar-client-overlay-select" onchange="window.__gstradar_switch_client(this.value)" aria-label="Select Taxpayer Client Portfolio">
-            <option value="c1111111-1111-1111-1111-111111111111">Rajesh Trading Co. • 07AAAAA0000A1Z5 (Action Required)</option>
-            <option value="c2222222-2222-2222-2222-222222222222">Gupta Hardware & Plywood • 07AAACG9281M1ZR (100% Compliant)</option>
-            <option value="c3333333-3333-3333-3333-333333333333">Radhika Sarees & Textiles • 08BBBCP4112K1Z9 (Action Required)</option>
+            <option value="">Select Taxpayer Portfolio...</option>
           </select>
         </div>
 
@@ -2346,7 +2116,7 @@ setTimeout(() => {
           <button type="button" class="${methods.getSidebarClass('clients')}" mu-click="methods.showClientsTab">
             <i class="ph-bold ph-buildings"></i>
             <span class="nav-text">Client Portfolios</span>
-            <span class="nav-pill pill-slate">3</span>
+            <span class="nav-pill pill-slate">${state.clients ? state.clients.length : 0}</span>
           </button>
           <button type="button" class="${methods.getSidebarClass('audit-trail')}" mu-click="methods.showAuditTab">
             <i class="ph-bold ph-receipt"></i>
@@ -2405,7 +2175,7 @@ setTimeout(() => {
         <header class="ca-cockpit-topbar">
           <div class="topbar-inner">
             
-            <!-- Mobile Brand Bar (Visible only on mobile < 1024px) -->
+            <!-- Mobile Brand Bar (Visible only on mobile < 64rem) -->
             <div class="mobile-topbar-brand">
               <div class="mobile-logo-icon">
                 <svg width="28" height="28" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -2419,12 +2189,10 @@ setTimeout(() => {
               </div>
               <div class="mobile-client-chip" style="position: relative;" title="Switch Client Portfolio">
                 <i class="ph-bold ph-buildings text-teal"></i>
-                <span class="client-short-name">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'Client'}</span>
+                <span class="client-short-name">${(methods.getSelectedClient() && methods.getSelectedClient().tradeName) || 'No Client'}</span>
                 <i class="ph-bold ph-caret-down text-muted"></i>
                 <select class="mobile-client-select-overlay" onchange="window.__gstradar_switch_client(this.value)" aria-label="Switch Client Portfolio">
-                  <option value="c1111111-1111-1111-1111-111111111111">Rajesh Trading Co.</option>
-                  <option value="c2222222-2222-2222-2222-222222222222">Gupta Hardware & Plywood</option>
-                  <option value="c3333333-3333-3333-3333-333333333333">Radhika Sarees & Textiles</option>
+                  <option value="">Select Client...</option>
                 </select>
               </div>
               <button type="button" class="mobile-quick-scan-btn" mu-click="methods.openScanModal" title="Quick OCR Scan">
@@ -2432,7 +2200,7 @@ setTimeout(() => {
               </button>
             </div>
 
-            <!-- Desktop Breadcrumb & Client Details (Visible on Web >= 1024px) -->
+            <!-- Desktop Breadcrumb & Client Details (Visible on Web >= 64rem) -->
             <div class="desktop-topbar-left">
               <div class="topbar-breadcrumb">
                 <span class="crumb-station"><i class="ph-bold ph-shield-check text-teal"></i> CA Station</span>
@@ -2447,7 +2215,7 @@ setTimeout(() => {
               </div>
             </div>
 
-            <!-- Desktop Actions Group (Visible on Web >= 1024px) -->
+            <!-- Desktop Actions Group (Visible on Web >= 64rem) -->
             <div class="desktop-topbar-actions">
               <button class="mu-btn mu-btn-primary btn-action-camera" mu-click="methods.openScanModal" title="AI Camera OCR Invoice Ingestion">
                 <i class="ph-bold ph-camera"></i>
@@ -2517,7 +2285,7 @@ setTimeout(() => {
           <div class="kpi-data-block">
             <span class="kpi-label">TOTAL PURCHASE ITC AUDITED</span>
             <span class="kpi-value" id="kpi-total-itc">${state.auditSummary.totalItcAudited}</span>
-            <span class="kpi-subtext" id="kpi-vouchers-subtext">3 Purchase Vouchers (Rule 36(4))</span>
+            <span class="kpi-subtext" id="kpi-vouchers-subtext">${state.invoices ? (state.invoices.length + ' Purchase Vouchers (Rule 36(4))') : '0 Purchase Vouchers'}</span>
           </div>
         </div>
 
@@ -2529,7 +2297,7 @@ setTimeout(() => {
           <div class="kpi-data-block">
             <span class="kpi-label text-red">LOCKED CASH CREDIT (SEC 16(2)(aa))</span>
             <span class="kpi-value text-red" id="kpi-blocked-itc">${state.auditSummary.totalBlockedItc}</span>
-            <span class="kpi-subtext font-bold text-red" id="kpi-discrepancies-subtext">2 Defaulting Vendors Missing in 2B</span>
+            <span class="kpi-subtext font-bold text-red" id="kpi-discrepancies-subtext">${(state.invoices || []).filter(i => (i.blockedItc || 0) > 0).length} Defaulting Vendors Missing in 2B</span>
           </div>
         </div>
 
@@ -2554,14 +2322,14 @@ setTimeout(() => {
             <span class="kpi-label">PORTAL RECONCILIATION RATIO</span>
             <span class="kpi-value" id="kpi-compliance-rate">${state.auditSummary.complianceRate}</span>
             <div class="compliance-progress-bar">
-              <div class="progress-fill" id="kpi-progress-fill" style="width: ${state.auditSummary.complianceRate || '59.8%'}"></div>
+              <div class="progress-fill" id="kpi-progress-fill" style="width: ${state.auditSummary.complianceRate || '100%'}"></div>
             </div>
           </div>
         </div>
 
       </section>
 
-      <!-- MOBILE FAST DISCREPANCY RECOVERY FEED (Displayed only on Mobile Screens < 1024px) -->
+      <!-- MOBILE FAST DISCREPANCY RECOVERY FEED (Displayed only on Mobile Screens < 64rem) -->
       <div class="mobile-discrepancy-feed" style="display: ${methods.getMobileDiscrepancyDisplay()}">
         <div class="mobile-feed-header">
           <div class="feed-title-block">
@@ -2714,11 +2482,16 @@ setTimeout(() => {
         <div class="pane-title-row">
           <div>
             <h3>Taxpayer Client Portfolios</h3>
-            <p class="text-muted">Active GSTIN accounts under Section 16(2)(aa) audit</p>
+            <p class="text-muted">Active GSTIN accounts under Section 16(2)(aa) audit (PostgreSQL 16 Multi-Tenant)</p>
           </div>
-          <button class="mu-btn mu-btn-primary mu-btn-sm" mu-click="methods.mountClientsGrid">
-            <i class="ph-bold ph-arrows-clockwise"></i> Refresh Grid
-          </button>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button class="mu-btn mu-btn-primary mu-btn-sm" mu-click="methods.openNewClientModal">
+              <i class="ph-bold ph-plus-circle"></i> + Onboard Taxpayer
+            </button>
+            <button class="mu-btn mu-btn-secondary mu-btn-sm" mu-click="methods.mountClientsGrid">
+              <i class="ph-bold ph-arrows-clockwise"></i> Refresh Grid
+            </button>
+          </div>
         </div>
 
         <div id="mu-clients-grid-mount" class="mulangrid-enterprise-mount"></div>
@@ -2921,24 +2694,7 @@ setTimeout(() => {
 
         <!-- Live CA Reviews from PostgreSQL Database -->
         <div id="mu-reviews-container" class="reviews-grid">
-          <div class="review-item-card">
-            <div class="review-card-head">
-              <div class="stars-gold">
-                <i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i><i class="ph-fill ph-star"></i>
-              </div>
-              <span class="review-date">02-Oct-2026</span>
-            </div>
-            <p class="review-body">
-              "Saved our clients ₹14.8 Lakhs in ineligible ITC claims in our first audit run. The 1-click statutory defect notice PDF recovered 90% of missing invoices before GSTR-3B filing."
-            </p>
-            <div class="review-author-row">
-              <div class="author-avatar-chip">RG</div>
-              <div>
-                <strong>CA Rajesh Gupta, Partner</strong>
-                <span class="author-firm-sub">R. Gupta & Co. (FRN: 009821N) • New Delhi</span>
-              </div>
-            </div>
-          </div>
+          <div class="text-muted p-4">Loading verified CA endorsements from database...</div>
         </div>
       </main>
 
@@ -3023,7 +2779,7 @@ setTimeout(() => {
 
           <div class="form-group mt-3">
             <label>Auditor / Reviewer</label>
-            <input type="text" class="auth-input" value="CA Nitin Sharma, Partner (Sharma & Associates)" readonly>
+            <input type="text" class="auth-input" value="${state.user?.partnerName ? (state.user.partnerName + (state.user.firmName ? ' (' + state.user.firmName + ')' : '')) : 'CA Partner'}" readonly>
           </div>
 
           <div class="form-group mt-2">
@@ -3042,6 +2798,58 @@ setTimeout(() => {
       </div>
     </div>
 
+    <!-- ONBOARD NEW TAXPAYER CLIENT MODAL -->
+    <div class="scanner-modal-backdrop" mu-if="state.isNewClientModalOpen">
+      <div class="review-modal-box" style="max-width: 32.5rem;">
+        <div class="scanner-modal-header">
+          <div class="scanner-title-group">
+            <i class="ph-bold ph-user-plus text-primary"></i>
+            <div>
+              <h3>Onboard Taxpayer Client</h3>
+              <p class="text-muted">Multi-Tenant Section 16(2)(aa) Ledger in PostgreSQL 16</p>
+            </div>
+          </div>
+          <button class="scanner-btn-close" mu-click="methods.closeNewClientModal">
+            <i class="ph-bold ph-x"></i>
+          </button>
+        </div>
+
+        <div class="review-modal-content">
+          <p class="review-intro">
+            Create an isolated audit tenant portfolio for this business entity. All invoices, reconciliation records, and statutory demand notices will be linked to this client.
+          </p>
+
+          <div class="form-group mt-2">
+            <label>Trade Name / Entity Name <span class="text-danger">*</span></label>
+            <input type="text" id="new-client-trade-name" class="auth-input" placeholder="e.g. Acme Industrial Traders" />
+          </div>
+
+          <div class="form-group mt-2">
+            <label>Legal Name (as registered with GSTN)</label>
+            <input type="text" id="new-client-legal-name" class="auth-input" placeholder="e.g. Acme Industrial Private Limited" />
+          </div>
+
+          <div class="form-group mt-2">
+            <label>Taxpayer GSTIN <span class="text-danger">*</span></label>
+            <input type="text" id="new-client-gstin" class="auth-input font-mono" maxlength="15" placeholder="e.g. 07AAAAA0000A1Z5" style="text-transform: uppercase;" />
+          </div>
+
+          <div class="form-group mt-2">
+            <label>Authorized Signatory Phone / Mobile</label>
+            <input type="text" id="new-client-phone" class="auth-input" placeholder="e.g. 9876543210" />
+          </div>
+
+          <div class="review-modal-actions mt-3">
+            <button class="mu-btn mu-btn-secondary" mu-click="methods.closeNewClientModal">Cancel</button>
+            <button class="mu-btn mu-btn-primary" mu-click="methods.submitCreateClient">
+              <i class="ph-bold ph-check-circle"></i>
+              <span>Save & Onboard Taxpayer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Minimal Clean Status Bar (Desktop Only) -->
     <footer class="enterprise-desktop-footer">
       <div class="footer-inner">
@@ -3054,7 +2862,7 @@ setTimeout(() => {
 
     </div> <!-- Close ca-main-content-layout -->
 
-    <!-- NATIVE MOBILE BOTTOM NAVIGATION (Visible on Mobile/Tablet < 1024px, hidden on desktop) -->
+    <!-- NATIVE MOBILE BOTTOM NAVIGATION (Visible on Mobile/Tablet < 64rem, hidden on desktop) -->
     <nav class="ca-mobile-bottom-nav">
       <button type="button" class="${methods.getMobileTabClass('reconciliation')}" mu-click="methods.showReconTab">
         <i class="ph-bold ph-table"></i>
@@ -3142,11 +2950,11 @@ setTimeout(() => {
 
 .auth-station-hero-card {
   width: 100%;
-  max-width: 1100px;
+  max-width: 68.75rem;
   background: #0d1527;
-  border-radius: 24px;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8), 0 0 50px rgba(2, 132, 199, 0.15);
-  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 1.5rem;
+  box-shadow: 0 1.875rem 5rem -1.25rem rgba(0, 0, 0, 0.8), 0 0 3.125rem rgba(2, 132, 199, 0.15);
+  border: 0.0625rem solid rgba(56, 189, 248, 0.22);
   display: grid;
   grid-template-columns: 1fr 1.15fr;
   overflow: hidden;
@@ -3156,7 +2964,7 @@ setTimeout(() => {
 /* Left Showcase Panel (Desktop) */
 .auth-showcase-panel {
   background: linear-gradient(165deg, #091326 0%, #08101e 100%);
-  border-right: 1px solid rgba(56, 189, 248, 0.15);
+  border-right: 0.0625rem solid rgba(56, 189, 248, 0.15);
   padding: 3rem 2.5rem;
   display: flex;
   flex-direction: column;
@@ -3169,10 +2977,10 @@ setTimeout(() => {
 .auth-showcase-panel::before {
   content: '';
   position: absolute;
-  top: -80px;
-  left: -80px;
-  width: 220px;
-  height: 220px;
+  top: -5rem;
+  left: -5rem;
+  width: 13.75rem;
+  height: 13.75rem;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(14, 165, 233, 0.25) 0%, transparent 70%);
   pointer-events: none;
@@ -3183,9 +2991,9 @@ setTimeout(() => {
   align-items: center;
   gap: 0.5rem;
   background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  border: 0.0625rem solid rgba(56, 189, 248, 0.3);
   padding: 0.35rem 0.85rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   font-size: 0.72rem;
   font-weight: 700;
   color: #38bdf8;
@@ -3202,10 +3010,10 @@ setTimeout(() => {
 
 .showcase-logo-ring {
   background: #0f1a30;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  border-radius: 18px;
+  border: 0.0625rem solid rgba(56, 189, 248, 0.3);
+  border-radius: 1.125rem;
   padding: 0.65rem;
-  box-shadow: 0 10px 25px rgba(2, 132, 199, 0.2);
+  box-shadow: 0 0.625rem 1.5625rem rgba(2, 132, 199, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3243,9 +3051,9 @@ setTimeout(() => {
 }
 
 .feat-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3276,9 +3084,9 @@ setTimeout(() => {
 
 .trust-tag {
   background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 0.0625rem solid rgba(148, 163, 184, 0.2);
   padding: 0.3rem 0.65rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   font-size: 0.72rem;
   font-weight: 600;
   color: #cbd5e1;
@@ -3289,8 +3097,8 @@ setTimeout(() => {
 
 .showcase-metrics-ticker {
   background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-radius: 12px;
+  border: 0.0625rem solid rgba(56, 189, 248, 0.2);
+  border-radius: 0.75rem;
   padding: 0.85rem 1.15rem;
   display: flex;
   align-items: center;
@@ -3316,8 +3124,8 @@ setTimeout(() => {
 }
 
 .ticker-divider {
-  width: 1px;
-  height: 28px;
+  width: 0.0625rem;
+  height: 1.75rem;
   background: #1e293b;
 }
 
@@ -3347,10 +3155,10 @@ setTimeout(() => {
   align-items: center;
   justify-content: center;
   background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  border: 0.0625rem solid #cbd5e1;
+  border-radius: 0.75rem;
   padding: 0.35rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.05);
 }
 
 .auth-portal-titles {
@@ -3375,7 +3183,7 @@ setTimeout(() => {
   font-size: 0.75rem;
   font-weight: 800;
   padding: 0.2rem 0.55rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   letter-spacing: 0.05em;
 }
 
@@ -3394,8 +3202,8 @@ setTimeout(() => {
   margin-bottom: 1.5rem;
   padding: 0.65rem 0.85rem;
   background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-radius: 10px;
+  border: 0.0625rem solid rgba(56, 189, 248, 0.2);
+  border-radius: 0.625rem;
 }
 
 .cert-pill {
@@ -3407,8 +3215,8 @@ setTimeout(() => {
   gap: 0.35rem;
   background: rgba(30, 41, 59, 0.8);
   padding: 0.25rem 0.55rem;
-  border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 0.375rem;
+  border: 0.0625rem solid rgba(148, 163, 184, 0.25);
 }
 
 .auth-tabs-pill-nav {
@@ -3416,8 +3224,8 @@ setTimeout(() => {
   grid-template-columns: repeat(4, 1fr);
   gap: 0.35rem;
   background: #090e1a;
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-radius: 10px;
+  border: 0.0625rem solid rgba(56, 189, 248, 0.2);
+  border-radius: 0.625rem;
   padding: 0.3rem;
   margin-bottom: 1.5rem;
 }
@@ -3433,7 +3241,7 @@ setTimeout(() => {
   color: #475569;
   font-size: 0.78rem;
   font-weight: 600;
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
@@ -3448,7 +3256,7 @@ setTimeout(() => {
   background: #ffffff;
   color: #0f766e;
   font-weight: 700;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.08);
 }
 
 .auth-alert-box {
@@ -3456,7 +3264,7 @@ setTimeout(() => {
   align-items: center;
   gap: 0.65rem;
   padding: 0.75rem 1rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   font-size: 0.825rem;
   font-weight: 600;
   margin-bottom: 1.25rem;
@@ -3465,19 +3273,19 @@ setTimeout(() => {
 
 .auth-alert-box.alert-info {
   background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  border: 0.0625rem solid #bfdbfe;
   color: #1e40af;
 }
 
 .auth-alert-box.alert-success {
   background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  border: 0.0625rem solid #a7f3d0;
   color: #065f46;
 }
 
 .auth-alert-box.alert-danger {
   background: #fef2f2;
-  border: 1px solid #fecaca;
+  border: 0.0625rem solid #fecaca;
   color: #991b1b;
 }
 
@@ -3524,8 +3332,8 @@ setTimeout(() => {
 .auth-input {
   width: 100%;
   padding: 0.7rem 0.95rem;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
+  border: 0.0938rem solid #cbd5e1;
+  border-radius: 0.5rem;
   font-size: 0.9rem;
   color: #0f172a;
   background: #ffffff;
@@ -3536,7 +3344,7 @@ setTimeout(() => {
 .auth-input:focus {
   outline: none;
   border-color: #0f766e;
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+  box-shadow: 0 0 0 0.1875rem rgba(15, 118, 110, 0.12);
 }
 
 .remember-row {
@@ -3557,8 +3365,8 @@ setTimeout(() => {
 }
 
 .remember-label input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
+  width: 1.0625rem;
+  height: 1.0625rem;
   accent-color: #0f766e;
   cursor: pointer;
 }
@@ -3571,18 +3379,18 @@ setTimeout(() => {
   padding: 0.8rem 1.25rem;
   font-size: 0.925rem;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
   color: #ffffff;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 6px -1px rgba(15, 118, 110, 0.25);
+  box-shadow: 0 0.25rem 0.375rem -0.0625rem rgba(15, 118, 110, 0.25);
   transition: all 0.15s ease;
 }
 
 .btn-auth-action:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 12px -2px rgba(15, 118, 110, 0.35);
+  transform: translateY(-0.0625rem);
+  box-shadow: 0 0.375rem 0.75rem -0.125rem rgba(15, 118, 110, 0.35);
 }
 
 .btn-auth-action:active {
@@ -3600,7 +3408,7 @@ setTimeout(() => {
 .auth-divider::after {
   content: '';
   flex: 1;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
 }
 
 .auth-divider span {
@@ -3625,8 +3433,8 @@ setTimeout(() => {
   width: 100%;
   padding: 0.7rem 1rem;
   background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
+  border: 0.0938rem solid #cbd5e1;
+  border-radius: 0.5rem;
   font-size: 0.85rem;
   font-weight: 600;
   color: #1e293b;
@@ -3648,8 +3456,8 @@ setTimeout(() => {
   width: 100%;
   padding: 0.65rem 1rem;
   background: #fef3c7;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
+  border: 0.0625rem solid #fde68a;
+  border-radius: 0.5rem;
   font-size: 0.8rem;
   font-weight: 700;
   color: #92400e;
@@ -3666,8 +3474,8 @@ setTimeout(() => {
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
+  border: 0.0938rem solid #cbd5e1;
+  border-radius: 0.5rem;
   background: #ffffff;
   overflow: hidden;
   box-sizing: border-box;
@@ -3675,13 +3483,13 @@ setTimeout(() => {
 
 .mobile-input-group:focus-within {
   border-color: #0f766e;
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+  box-shadow: 0 0 0 0.1875rem rgba(15, 118, 110, 0.12);
 }
 
 .mobile-prefix {
   padding: 0.7rem 0.85rem;
   background: #f1f5f9;
-  border-right: 1px solid #cbd5e1;
+  border-right: 0.0625rem solid #cbd5e1;
   font-weight: 700;
   font-size: 0.875rem;
   color: #475569;
@@ -3713,7 +3521,7 @@ setTimeout(() => {
   font-weight: 600;
   background: #ecfdf5;
   padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
 }
 
 .otp-quick-fill {
@@ -3733,7 +3541,7 @@ setTimeout(() => {
   gap: 0.5rem;
   margin-top: 1.25rem;
   padding-top: 1rem;
-  border-top: 1px dashed #e2e8f0;
+  border-top: 0.0625rem dashed #e2e8f0;
   font-size: 0.85rem;
   color: #64748b;
 }
@@ -3757,8 +3565,8 @@ setTimeout(() => {
   flex-wrap: wrap;
   gap: 1rem;
   background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border: 0.0625rem solid #cbd5e1;
+  border-radius: 0.5rem;
   padding: 0.75rem 1.25rem;
   margin-bottom: 1.25rem;
 }
@@ -3794,15 +3602,15 @@ setTimeout(() => {
   justify-content: space-between;
   gap: 1.25rem;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   cursor: pointer;
   background: #ffffff;
-  border: 2px solid #cbd5e1;
-  min-width: 280px;
+  border: 0.125rem solid #cbd5e1;
+  min-width: 17.5rem;
   max-width: 100%;
   box-sizing: border-box;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  box-shadow: 0 0.0625rem 0.125rem rgba(0,0,0,0.05);
 }
 
 /* COLOR CHANGES BASED ON COMPLIANCE STATUS */
@@ -3810,7 +3618,7 @@ setTimeout(() => {
 .client-dropdown-trigger.theme-action {
   border-color: #f59e0b;
   background: #fffbeb;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+  box-shadow: 0 0 0 0.1875rem rgba(245, 158, 11, 0.15);
 }
 .client-dropdown-trigger.theme-action:hover {
   border-color: #d97706;
@@ -3821,7 +3629,7 @@ setTimeout(() => {
 .client-dropdown-trigger.theme-compliant {
   border-color: #10b981;
   background: #f0fdf4;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+  box-shadow: 0 0 0 0.1875rem rgba(16, 185, 129, 0.15);
 }
 .client-dropdown-trigger.theme-compliant:hover {
   border-color: #059669;
@@ -3834,8 +3642,8 @@ setTimeout(() => {
   gap: 0.6rem;
 }
 .client-pulse-dot {
-  width: 9px;
-  height: 9px;
+  width: 0.5625rem;
+  height: 0.5625rem;
   border-radius: 50%;
   display: inline-block;
   animation: pulse-ring 2s infinite;
@@ -3861,10 +3669,10 @@ setTimeout(() => {
 .client-gstin-badge {
   font-size: 0.775rem;
   padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   background: #e2e8f0;
   color: #334155;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.0313rem;
 }
 .theme-action .client-gstin-badge {
   background: #fed7aa;
@@ -3884,19 +3692,19 @@ setTimeout(() => {
   font-size: 0.75rem;
   font-weight: 700;
   padding: 0.2rem 0.6rem;
-  border-radius: 9999px;
-  letter-spacing: 0.3px;
+  border-radius: 624.9375rem;
+  letter-spacing: 0.0187rem;
   white-space: nowrap;
 }
 .client-compliance-pill.theme-action {
   background: #fee2e2;
   color: #dc2626;
-  border: 1px solid #fecaca;
+  border: 0.0625rem solid #fecaca;
 }
 .client-compliance-pill.theme-compliant {
   background: #dcfce7;
   color: #15803d;
-  border: 1px solid #bbf7d0;
+  border: 0.0625rem solid #bbf7d0;
 }
 
 .dropdown-caret-icon {
@@ -3911,13 +3719,13 @@ setTimeout(() => {
 /* MulanUI Dropdown Menu */
 .client-dropdown-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 0.375rem);
   left: 0;
-  width: 440px;
+  width: 27.5rem;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.15);
+  border: 0.0625rem solid #cbd5e1;
+  border-radius: 0.625rem;
+  box-shadow: 0 0.75rem 1.75rem rgba(15, 23, 42, 0.15);
   z-index: 1050;
   overflow: hidden;
   display: none;
@@ -3928,14 +3736,14 @@ setTimeout(() => {
 }
 
 @keyframes dropdown-fade-in {
-  from { opacity: 0; transform: translateY(-6px); }
+  from { opacity: 0; transform: translateY(-0.375rem); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .dropdown-menu-caption {
   padding: 0.6rem 1rem;
   background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3944,7 +3752,7 @@ setTimeout(() => {
   font-size: 0.725rem;
   font-weight: 800;
   color: #475569;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.0313rem;
 }
 .caption-hint {
   font-size: 0.7rem;
@@ -3952,7 +3760,7 @@ setTimeout(() => {
 }
 
 .dropdown-items-scroll {
-  max-height: 320px;
+  max-height: 20rem;
   overflow-y: auto;
   padding: 0.4rem;
 }
@@ -3962,10 +3770,10 @@ setTimeout(() => {
   align-items: center;
   gap: 0.85rem;
   padding: 0.65rem 0.85rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   cursor: pointer;
   margin-bottom: 0.35rem;
-  border: 1px solid transparent;
+  border: 0.0625rem solid transparent;
   transition: all 0.15s ease;
 }
 .client-option-card:hover {
@@ -3986,9 +3794,9 @@ setTimeout(() => {
 }
 
 .option-icon-box {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4023,7 +3831,7 @@ setTimeout(() => {
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -4045,7 +3853,7 @@ setTimeout(() => {
 }
 .option-check-indicator {
   font-size: 1.25rem;
-  width: 24px;
+  width: 1.5rem;
   display: flex;
   justify-content: center;
 }
@@ -4057,11 +3865,11 @@ setTimeout(() => {
 }
 .mu-btn-outline {
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 0.0625rem solid #cbd5e1;
   color: #1e293b;
   font-weight: 600;
   font-size: 0.82rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   padding: 0.45rem 0.85rem;
   display: inline-flex;
   align-items: center;
@@ -4073,14 +3881,14 @@ setTimeout(() => {
   background: #f8fafc;
   border-color: #0f766e;
   color: #0f766e;
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
 }
 .btn-batch-wa {
   background: #25d366;
   color: #ffffff;
   border: none;
   font-weight: 700;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   padding: 0.45rem 1rem;
   display: flex;
   align-items: center;
@@ -4090,7 +3898,7 @@ setTimeout(() => {
 }
 .btn-batch-wa:hover {
   background: #1ebc59;
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
 }
 
 /* Enterprise Root */
@@ -4111,14 +3919,14 @@ setTimeout(() => {
 .executive-top-navbar {
   background: #0f172a; /* Dark Navy Slate 900 */
   color: #f8fafc;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 0.0625rem solid #1e293b;
   position: sticky;
   top: 0;
   z-index: 100;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.1);
 }
 .navbar-inner {
-  max-width: 1560px;
+  max-width: 97.5rem;
   margin: 0 auto;
   padding: 0.75rem 2rem;
   display: flex;
@@ -4135,7 +3943,7 @@ setTimeout(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+  filter: drop-shadow(0 0.125rem 0.25rem rgba(0,0,0,0.4));
 }
 .brand-text-block {
   display: flex;
@@ -4158,7 +3966,7 @@ setTimeout(() => {
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   letter-spacing: 0.02em;
 }
 .mulanui-badge {
@@ -4167,7 +3975,7 @@ setTimeout(() => {
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
 }
 .brand-firm-sub {
   font-size: 0.75rem;
@@ -4185,9 +3993,9 @@ setTimeout(() => {
 }
 .security-chip {
   background: #1e293b;
-  border: 1px solid #334155;
+  border: 0.0625rem solid #334155;
   color: #cbd5e1;
-  border-radius: 20px;
+  border-radius: 1.25rem;
   padding: 0.35rem 0.8rem;
   font-size: 0.72rem;
   font-weight: 600;
@@ -4196,11 +4004,11 @@ setTimeout(() => {
   gap: 0.45rem;
 }
 .pulse-indicator {
-  width: 7px;
-  height: 7px;
+  width: 0.4375rem;
+  height: 0.4375rem;
   border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  box-shadow: 0 0 0.5rem #10b981;
 }
 
 .btn-action-camera {
@@ -4212,18 +4020,18 @@ setTimeout(() => {
   font-weight: 600;
   font-size: 0.82rem;
   padding: 0.5rem 1rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .btn-action-sync, .btn-action-export {
   background: #1e293b !important;
   color: #e2e8f0 !important;
-  border: 1px solid #334155 !important;
+  border: 0.0625rem solid #334155 !important;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.82rem;
   padding: 0.5rem 0.9rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 .btn-label-desktop {
   display: inline;
@@ -4234,7 +4042,7 @@ setTimeout(() => {
 
 /* Workspace Wrapper */
 .workspace-wrapper {
-  max-width: 1560px;
+  max-width: 97.5rem;
   margin: 0 auto;
   padding: 1.75rem 2rem 4rem 2rem;
   flex: 1;
@@ -4250,26 +4058,26 @@ setTimeout(() => {
 }
 .kpi-metric-card {
   background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border: 0.0625rem solid #e2e8f0;
+  border-radius: 0.75rem;
   padding: 1.25rem 1.4rem;
   display: flex;
   align-items: center;
   gap: 1.1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.05);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .kpi-metric-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05);
+  transform: translateY(-0.125rem);
+  box-shadow: 0 0.375rem 0.75rem rgba(0, 0, 0, 0.05);
 }
 .kpi-card-danger {
-  border-left: 4px solid #ef4444;
+  border-left: 0.25rem solid #ef4444;
 }
 .kpi-icon-wrap {
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4311,16 +4119,16 @@ setTimeout(() => {
 }
 .compliance-progress-bar {
   width: 100%;
-  height: 6px;
+  height: 0.375rem;
   background: #e2e8f0;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   margin-top: 0.4rem;
   overflow: hidden;
 }
 .progress-fill {
   height: 100%;
   background: #0f766e;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
 }
 
 /* Primary Enterprise Tabs */
@@ -4328,17 +4136,17 @@ setTimeout(() => {
   display: flex;
   gap: 0.5rem;
   background: white;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   padding: 0.4rem;
-  border: 1px solid #e2e8f0;
+  border: 0.0625rem solid #e2e8f0;
   margin-bottom: 1.5rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 0.0625rem 0.125rem rgba(0, 0, 0, 0.03);
 }
 .nav-tab-btn {
   background: transparent;
   border: none;
   padding: 0.65rem 1.25rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   font-size: 0.86rem;
   font-weight: 600;
   color: #64748b;
@@ -4355,23 +4163,23 @@ setTimeout(() => {
 .nav-tab-btn:focus, .nav-tab-btn:active, .nav-tab-btn.tab-active {
   background: #0f766e !important;
   color: white !important;
-  box-shadow: 0 2px 4px rgba(15, 118, 110, 0.25) !important;
+  box-shadow: 0 0.125rem 0.25rem rgba(15, 118, 110, 0.25) !important;
 }
 
 /* Main Statutory Sheet Surface */
 .audit-sheet-surface {
   background: white;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   padding: 2.25rem 2.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.05), 0 0.125rem 0.25rem -0.0625rem rgba(0, 0, 0, 0.03);
+  border: 0.0625rem solid #e2e8f0;
 }
 
 .audit-sheet-top-banner {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
   padding-bottom: 1.5rem;
   margin-bottom: 1.75rem;
 }
@@ -4411,9 +4219,9 @@ setTimeout(() => {
 
 /* The outer card wrapper of MuGrid */
 .mu-grid-wrapper.mu-premium {
-  border-radius: 10px !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+  border-radius: 0.625rem !important;
+  border: 0.0625rem solid #cbd5e1 !important;
+  box-shadow: 0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.05), 0 0.125rem 0.25rem -0.0625rem rgba(0, 0, 0, 0.03) !important;
   overflow: hidden !important;
   background: #ffffff !important;
 }
@@ -4443,7 +4251,7 @@ table.mu-grid thead th {
   letter-spacing: 0.025em !important;
   padding: 0.95rem 1.15rem !important;
   border: none !important;
-  border-bottom: 1px solid #1e293b !important;
+  border-bottom: 0.0625rem solid #1e293b !important;
   text-transform: uppercase !important;
 }
 
@@ -4463,8 +4271,8 @@ table.mu-grid thead th {
 }
 .mu-grid-filter-trigger {
   color: #94a3b8 !important;
-  padding: 2px 4px !important;
-  border-radius: 4px !important;
+  padding: 0.125rem 0.25rem !important;
+  border-radius: 0.25rem !important;
   transition: all 0.15s ease !important;
 }
 .mu-grid-filter-trigger:hover, .mu-grid-filter-trigger.active {
@@ -4477,7 +4285,7 @@ table.mu-grid thead th {
 
 /* Body rows & zebra striping */
 table.mu-grid tbody tr {
-  border-bottom: 1px solid #e2e8f0 !important;
+  border-bottom: 0.0625rem solid #e2e8f0 !important;
   transition: background-color 0.15s ease !important;
 }
 table.mu-grid tbody tr:nth-child(even) {
@@ -4512,7 +4320,7 @@ table.mu-grid tbody td {
 /* In-Grid Statutory Notice Action Buttons */
 .btn-grid-act {
   border: none !important;
-  border-radius: 6px !important;
+  border-radius: 0.375rem !important;
   padding: 0.4rem 0.75rem !important;
   font-size: 0.75rem !important;
   font-weight: 700 !important;
@@ -4521,7 +4329,7 @@ table.mu-grid tbody td {
   gap: 0.35rem !important;
   cursor: pointer !important;
   transition: opacity 0.2s !important;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
+  box-shadow: 0 0.0625rem 0.125rem rgba(0,0,0,0.1) !important;
 }
 .btn-grid-act:hover {
   opacity: 0.9 !important;
@@ -4530,7 +4338,7 @@ table.mu-grid tbody td {
 /* MulanGrid Pagination Bar Overrides */
 .mu-grid-pagination {
   background-color: #f8fafc !important;
-  border-top: 1px solid #e2e8f0 !important;
+  border-top: 0.0625rem solid #e2e8f0 !important;
   padding: 0.85rem 1.25rem !important;
   display: flex !important;
   align-items: center !important;
@@ -4543,13 +4351,13 @@ table.mu-grid tbody td {
 }
 .mu-grid-pagination .mu-grid-controls {
   display: flex !important;
-  gap: 6px !important;
+  gap: 0.375rem !important;
 }
 .mu-grid-pagination .mu-grid-controls button {
-  border: 1px solid #cbd5e1 !important;
+  border: 0.0625rem solid #cbd5e1 !important;
   background: #ffffff !important;
   color: #0f172a !important;
-  border-radius: 6px !important;
+  border-radius: 0.375rem !important;
   padding: 0.35rem 0.75rem !important;
   font-size: 0.8rem !important;
   font-weight: 600 !important;
@@ -4570,7 +4378,7 @@ table.mu-grid tbody td {
 .status-pill {
   display: inline-block;
   padding: 0.25rem 0.65rem;
-  border-radius: 9999px;
+  border-radius: 624.9375rem;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -4606,9 +4414,9 @@ table.mu-grid tbody td {
 /* Red-Bar Total Summary Box (Exact User Specification) */
 .statutory-total-box {
   background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-left: 5px solid #ef4444; /* Red accent bar */
-  border-radius: 6px;
+  border: 0.0625rem solid #e2e8f0;
+  border-left: 0.3125rem solid #ef4444; /* Red accent bar */
+  border-radius: 0.375rem;
   padding: 1.25rem 1.5rem;
   display: flex;
   align-items: center;
@@ -4638,14 +4446,14 @@ table.mu-grid tbody td {
   justify-content: space-between;
   padding-top: 2rem;
   margin-top: 2rem;
-  border-top: 1px solid #f1f5f9;
+  border-top: 0.0625rem solid #f1f5f9;
 }
 .signature-block {
-  width: 280px;
+  width: 17.5rem;
   text-align: center;
 }
 .sig-line {
-  border-bottom: 1.5px solid #94a3b8;
+  border-bottom: 0.0938rem solid #94a3b8;
   margin-bottom: 0.5rem;
 }
 .sig-label {
@@ -4672,8 +4480,8 @@ table.mu-grid tbody td {
   gap: 1rem;
 }
 .rule-card {
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border: 0.0625rem solid #e2e8f0;
+  border-radius: 0.625rem;
   padding: 1.25rem;
   background: #f8fafc;
   display: flex;
@@ -4698,7 +4506,7 @@ table.mu-grid tbody td {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(0.25rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4708,17 +4516,17 @@ table.mu-grid tbody td {
 .scanner-modal-box {
   background: white;
   width: 100%;
-  max-width: 580px;
-  border-radius: 16px;
+  max-width: 36.25rem;
+  border-radius: 1rem;
   overflow: hidden;
-  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);
+  box-shadow: 0 1.5625rem 3.125rem -0.75rem rgba(0,0,0,0.3);
 }
 .scanner-modal-header {
   padding: 1.25rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
 }
 .scanner-title-group {
   display: flex;
@@ -4744,7 +4552,7 @@ table.mu-grid tbody td {
 .scanner-viewport-box {
   position: relative;
   background: #020617;
-  height: 320px;
+  height: 20rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4757,21 +4565,21 @@ table.mu-grid tbody td {
 }
 .frame-corner {
   position: absolute;
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   border-color: #38bdf8;
   border-style: solid;
 }
-.corner-tl { top: 0; left: 0; border-width: 3px 0 0 3px; }
-.corner-tr { top: 0; right: 0; border-width: 3px 3px 0 0; }
-.corner-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
-.corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+.corner-tl { top: 0; left: 0; border-width: 0.1875rem 0 0 0.1875rem; }
+.corner-tr { top: 0; right: 0; border-width: 0.1875rem 0.1875rem 0 0; }
+.corner-bl { bottom: 0; left: 0; border-width: 0 0 0.1875rem 0.1875rem; }
+.corner-br { bottom: 0; right: 0; border-width: 0 0.1875rem 0.1875rem 0; }
 
 .scan-laser-line {
   position: absolute;
   left: 0;
   right: 0;
-  height: 2px;
+  height: 0.125rem;
   background: linear-gradient(90deg, transparent, #38bdf8, transparent);
   animation: scanMove 2s infinite ease-in-out;
 }
@@ -4808,7 +4616,7 @@ table.mu-grid tbody td {
   justify-content: flex-end;
   gap: 0.75rem;
   background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  border-top: 0.0625rem solid #e2e8f0;
 }
 .btn-run-ocr {
   display: inline-flex;
@@ -4827,12 +4635,12 @@ table.mu-grid tbody td {
 .enterprise-desktop-footer {
   background: #0f172a; /* Slate 900 */
   color: #94a3b8;
-  border-top: 1px solid #1e293b;
+  border-top: 0.0625rem solid #1e293b;
   margin-top: 3rem;
   padding: 1.25rem 0;
 }
 .footer-inner {
-  max-width: 1560px;
+  max-width: 97.5rem;
   margin: 0 auto;
   padding: 0 2rem;
 }
@@ -4856,7 +4664,7 @@ table.mu-grid tbody td {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
   padding-bottom: 1.5rem;
   margin-bottom: 2rem;
 }
@@ -4879,8 +4687,8 @@ table.mu-grid tbody td {
 }
 .current-plan-card-mini {
   background: #f8fafc;
-  border: 1px solid #0f766e;
-  border-radius: 8px;
+  border: 0.0625rem solid #0f766e;
+  border-radius: 0.5rem;
   padding: 0.75rem 1rem;
   text-align: right;
 }
@@ -4910,8 +4718,8 @@ table.mu-grid tbody td {
 }
 .tier-card {
   background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border: 0.0625rem solid #e2e8f0;
+  border-radius: 0.875rem;
   padding: 1.75rem 1.5rem;
   display: flex;
   flex-direction: column;
@@ -4919,16 +4727,16 @@ table.mu-grid tbody td {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .tier-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+  transform: translateY(-0.1875rem);
+  box-shadow: 0 0.625rem 1.5625rem -0.3125rem rgba(0, 0, 0, 0.08);
 }
 .tier-card-popular {
-  border: 2px solid #0f766e !important;
-  box-shadow: 0 10px 30px -5px rgba(15, 118, 110, 0.15);
+  border: 0.125rem solid #0f766e !important;
+  box-shadow: 0 0.625rem 1.875rem -0.3125rem rgba(15, 118, 110, 0.15);
 }
 .popular-ribbon {
   position: absolute;
-  top: -12px;
+  top: -0.75rem;
   left: 50%;
   transform: translateX(-50%);
   background: #0f766e;
@@ -4936,12 +4744,12 @@ table.mu-grid tbody td {
   font-size: 0.68rem;
   font-weight: 800;
   padding: 0.2rem 0.75rem;
-  border-radius: 20px;
+  border-radius: 1.25rem;
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
 .tier-card-header {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 0.0625rem solid #f1f5f9;
   padding-bottom: 1.25rem;
   margin-bottom: 1.25rem;
 }
@@ -4996,15 +4804,15 @@ table.mu-grid tbody td {
 .btn-tier {
   width: 100%;
   padding: 0.65rem 1rem;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   font-weight: 700;
   font-size: 0.85rem;
 }
 
 .surge-pack-banner {
   background: #f8fafc;
-  border: 1.5px dashed #0f766e;
-  border-radius: 12px;
+  border: 0.0938rem dashed #0f766e;
+  border-radius: 0.75rem;
   padding: 1.5rem 1.75rem;
   display: flex;
   align-items: center;
@@ -5044,7 +4852,7 @@ table.mu-grid tbody td {
   align-items: center;
   justify-content: space-between;
   padding-bottom: 1.75rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 0.0625rem solid #e2e8f0;
   margin-bottom: 1.75rem;
 }
 .reviews-score-hero {
@@ -5068,7 +4876,7 @@ table.mu-grid tbody td {
   color: #f59e0b;
   font-size: 1.1rem;
   display: flex;
-  gap: 2px;
+  gap: 0.125rem;
 }
 .score-caption {
   font-size: 0.78rem;
@@ -5082,8 +4890,8 @@ table.mu-grid tbody td {
 }
 .review-item-card {
   background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  border: 0.0625rem solid #e2e8f0;
+  border-radius: 0.75rem;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
@@ -5110,12 +4918,12 @@ table.mu-grid tbody td {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  border-top: 1px solid #e2e8f0;
+  border-top: 0.0625rem solid #e2e8f0;
   padding-top: 0.75rem;
 }
 .author-avatar-chip {
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   background: #0f766e;
   color: white;
@@ -5138,10 +4946,10 @@ table.mu-grid tbody td {
 .auth-modal-box, .review-modal-box {
   background: white;
   width: 100%;
-  max-width: 480px;
-  border-radius: 16px;
+  max-width: 30rem;
+  border-radius: 1rem;
   overflow: hidden;
-  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35);
+  box-shadow: 0 1.5625rem 3.125rem -0.75rem rgba(0,0,0,0.35);
 }
 .auth-modal-content, .review-modal-content {
   padding: 1.5rem;
@@ -5149,8 +4957,8 @@ table.mu-grid tbody td {
 .google-auth-btn {
   width: 100%;
   background: white;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 8px;
+  border: 0.0938rem solid #cbd5e1;
+  border-radius: 0.5rem;
   padding: 0.65rem 1rem;
   display: flex;
   align-items: center;
@@ -5161,12 +4969,12 @@ table.mu-grid tbody td {
   color: #1e293b;
   cursor: pointer;
   transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  box-shadow: 0 0.0625rem 0.125rem rgba(0,0,0,0.05);
 }
 .google-auth-btn:hover {
   background: #f8fafc;
   border-color: #94a3b8;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+  box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.08);
 }
 .auth-divider {
   display: flex;
@@ -5181,7 +4989,7 @@ table.mu-grid tbody td {
   left: 0;
   right: 0;
   top: 50%;
-  height: 1px;
+  height: 0.0625rem;
   background: #e2e8f0;
 }
 .auth-divider span {
@@ -5195,8 +5003,8 @@ table.mu-grid tbody td {
 .auth-tabs-toggle {
   display: flex;
   background: #f1f5f9;
-  border-radius: 8px;
-  padding: 3px;
+  border-radius: 0.5rem;
+  padding: 0.1875rem;
   margin-bottom: 1.25rem;
 }
 .auth-tab-choice {
@@ -5204,7 +5012,7 @@ table.mu-grid tbody td {
   border: none;
   background: transparent;
   padding: 0.45rem 0;
-  border-radius: 6px;
+  border-radius: 0.375rem;
   font-size: 0.8rem;
   font-weight: 600;
   color: #64748b;
@@ -5214,7 +5022,7 @@ table.mu-grid tbody td {
 .auth-tab-choice.active {
   background: white;
   color: #0f172a;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: 0 0.0625rem 0.1875rem rgba(0,0,0,0.1);
 }
 .auth-form-fields {
   display: flex;
@@ -5232,8 +5040,8 @@ table.mu-grid tbody td {
   color: #475569;
 }
 .auth-input, .review-textarea {
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  border: 0.0625rem solid #cbd5e1;
+  border-radius: 0.375rem;
   padding: 0.55rem 0.75rem;
   font-size: 0.82rem;
   font-family: inherit;
@@ -5242,7 +5050,7 @@ table.mu-grid tbody td {
 }
 .auth-input:focus, .review-textarea:focus {
   border-color: #0f766e;
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+  box-shadow: 0 0 0 0.1875rem rgba(15, 118, 110, 0.15);
 }
 .btn-auth-submit {
   margin-top: 0.5rem;
@@ -5275,7 +5083,7 @@ table.mu-grid tbody td {
   color: #0f766e;
   background: #ccfbf1;
   padding: 0.2rem 0.5rem;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   margin-left: 0.5rem;
 }
 .review-textarea {
@@ -5302,7 +5110,7 @@ table.mu-grid tbody td {
 /* ======================================================================================== */
 /* FLUID RESPONSIVE ADAPTATIONS (MOBILE / TABLET / ANDROID / IOS)                           */
 /* ======================================================================================== */
-@media (max-width: 1024px) {
+@media (max-width: 64rem) {
   .kpi-metrics-row {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -5312,7 +5120,7 @@ table.mu-grid tbody td {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 48rem) {
   /* Hide desktop footer on mobile - User constraint strictly enforced */
   .enterprise-desktop-footer {
     display: none !important;
@@ -5331,8 +5139,8 @@ table.mu-grid tbody td {
     flex-shrink: 1 !important;
   }
   .official-logo-icon svg {
-    width: 26px !important;
-    height: 26px !important;
+    width: 1.625rem !important;
+    height: 1.625rem !important;
   }
   .brand-title {
     font-size: 0.88rem !important;
@@ -5367,8 +5175,8 @@ table.mu-grid tbody td {
     align-items: center !important;
     justify-content: center !important;
     gap: 0.2rem !important;
-    border-radius: 6px !important;
-    min-height: 28px !important;
+    border-radius: 0.375rem !important;
+    min-height: 1.75rem !important;
     min-width: auto !important;
     white-space: nowrap !important;
     box-sizing: border-box !important;
@@ -5391,12 +5199,12 @@ table.mu-grid tbody td {
     justify-content: center;
     gap: 0.4rem;
     padding: 0.65rem 0.4rem;
-    border-radius: 10px;
+    border-radius: 0.625rem;
     font-size: 0.78rem;
     font-weight: 700;
-    border: 1px solid #e2e8f0;
+    border: 0.0625rem solid #e2e8f0;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    box-shadow: 0 0.0625rem 0.125rem rgba(0,0,0,0.04);
   }
   .quick-chip-btn.bg-teal {
     background: #0f766e;
@@ -5424,7 +5232,7 @@ table.mu-grid tbody td {
   }
   .audit-sheet-surface {
     padding: 1.25rem 0.85rem;
-    border-radius: 8px;
+    border-radius: 0.5rem;
   }
   .audit-sheet-top-banner {
     flex-direction: column;
@@ -5498,12 +5306,12 @@ table.mu-grid tbody td {
     width: 100% !important;
     gap: 0.4rem !important;
     padding-top: 0.25rem !important;
-    border-top: 1px dashed rgba(0, 0, 0, 0.08) !important;
+    border-top: 0.0625rem dashed rgba(0, 0, 0, 0.08) !important;
   }
   .client-compliance-pill {
     font-size: 0.66rem !important;
     padding: 0.12rem 0.4rem !important;
-    max-width: calc(100% - 24px) !important;
+    max-width: calc(100% - 1.5rem) !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
@@ -5523,7 +5331,7 @@ table.mu-grid tbody td {
     box-sizing: border-box !important;
   }
   .dropdown-items-scroll {
-    max-height: 250px !important;
+    max-height: 15.625rem !important;
   }
   .client-option-card {
     padding: 0.5rem 0.6rem !important;
@@ -5619,8 +5427,8 @@ table.mu-grid tbody td {
   }
   .auth-station-hero-card {
     padding: 1.25rem 1rem !important;
-    border-radius: 12px !important;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3) !important;
+    border-radius: 0.75rem !important;
+    box-shadow: 0 0.625rem 1.5625rem -0.3125rem rgba(0, 0, 0, 0.3) !important;
   }
   .auth-portal-header {
     flex-direction: column !important;
@@ -5659,14 +5467,14 @@ table.mu-grid tbody td {
     bottom: 0;
     left: 0;
     right: 0;
-    height: 56px;
+    height: 3.5rem;
     background: #ffffff;
-    border-top: 1px solid #e2e8f0;
+    border-top: 0.0625rem solid #e2e8f0;
     display: flex;
     align-items: center;
     justify-content: space-around;
     z-index: 100;
-    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 -0.125rem 0.625rem rgba(0, 0, 0, 0.05);
   }
   .mobile-nav-item {
     background: transparent;
@@ -5711,8 +5519,8 @@ table.mu-grid tbody td {
   width: 100vw;
   height: 100vh;
   background: rgba(8, 14, 26, 0.85);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(0.875rem);
+  -webkit-backdrop-filter: blur(0.875rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5728,25 +5536,25 @@ table.mu-grid tbody td {
 .modern-loader-modal {
   position: relative;
   background: #0d1527;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 20px;
+  border: 0.0625rem solid rgba(56, 189, 248, 0.25);
+  border-radius: 1.25rem;
   padding: 2.25rem 2rem 1.75rem 2rem;
   width: 90%;
-  max-width: 440px;
+  max-width: 27.5rem;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.25rem;
-  box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.8),
-              0 0 50px rgba(2, 132, 199, 0.22),
-              inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1.875rem 4.375rem -0.9375rem rgba(0, 0, 0, 0.8),
+              0 0 3.125rem rgba(2, 132, 199, 0.22),
+              inset 0 0.0625rem 0 rgba(255, 255, 255, 0.1);
   animation: scaleUpLoaderModal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes scaleUpLoaderModal {
   from {
-    transform: scale(0.92) translateY(12px);
+    transform: scale(0.92) translateY(0.75rem);
     opacity: 0;
   }
   to {
@@ -5757,8 +5565,8 @@ table.mu-grid tbody td {
 
 .loader-radar-wrapper {
   position: relative;
-  width: 90px;
-  height: 90px;
+  width: 5.625rem;
+  height: 5.625rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5768,7 +5576,7 @@ table.mu-grid tbody td {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 2px dashed rgba(56, 189, 248, 0.35);
+  border: 0.125rem dashed rgba(56, 189, 248, 0.35);
   animation: spinOuterRing 10s linear infinite;
 }
 
@@ -5779,9 +5587,9 @@ table.mu-grid tbody td {
 
 .radar-pulse-ring {
   position: absolute;
-  inset: -8px;
+  inset: -0.5rem;
   border-radius: 50%;
-  border: 2px solid rgba(16, 185, 129, 0.4);
+  border: 0.125rem solid rgba(16, 185, 129, 0.4);
   animation: pulseRadarRing 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
 }
 
@@ -5802,11 +5610,11 @@ table.mu-grid tbody td {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 0 14px rgba(2, 132, 199, 0.5));
+  filter: drop-shadow(0 0 0.875rem rgba(2, 132, 199, 0.5));
 }
 
 .radar-spinning-circle {
-  transform-origin: 60px 58px;
+  transform-origin: 3.75rem 3.625rem;
   animation: spinDashCircle 2.5s linear infinite;
 }
 
@@ -5838,9 +5646,9 @@ table.mu-grid tbody td {
 
 .loader-progress-track {
   width: 100%;
-  height: 5px;
+  height: 0.3125rem;
   background: rgba(30, 41, 59, 0.9);
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   overflow: hidden;
   position: relative;
 }
@@ -5851,9 +5659,9 @@ table.mu-grid tbody td {
   bottom: 0;
   left: 0;
   width: 40%;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   background: linear-gradient(90deg, #0284c7, #10b981, #38bdf8);
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 0.75rem rgba(56, 189, 248, 0.7);
   animation: slideProgressBar 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
@@ -5898,18 +5706,18 @@ table.mu-grid tbody td {
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem 1.25rem;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   background: #0f172a;
-  border: 1px solid #334155;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(0, 0, 0, 0.2);
+  border: 0.0625rem solid #334155;
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.45), 0 0 1.25rem rgba(0, 0, 0, 0.2);
   color: #f8fafc;
   animation: toastSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  max-width: 420px;
+  max-width: 26.25rem;
 }
 
 @keyframes toastSlideUp {
   from {
-    transform: translateY(20px);
+    transform: translateY(1.25rem);
     opacity: 0;
   }
   to {
@@ -5999,30 +5807,30 @@ table.mu-grid tbody td {
   --neu-cyan: #0284c7;
 
   /* Standard Radii */
-  --neu-radius-xl: 18px;
-  --neu-radius-lg: 14px;
-  --neu-radius-md: 10px;
-  --neu-radius-sm: 8px;
-  --neu-radius-pill: 999px;
+  --neu-radius-xl: 1.125rem;
+  --neu-radius-lg: 0.875rem;
+  --neu-radius-md: 0.625rem;
+  --neu-radius-sm: 0.5rem;
+  --neu-radius-pill: 62.4375rem;
 
   /* Subtle, Lightweight Shadows (Low-opacity modern enterprise depth) */
   --neu-extruded:
-    0 1px 3px rgba(0, 0, 0, 0.04),
-    0 6px 16px -2px rgba(148, 163, 184, 0.14);
+    0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.04),
+    0 0.375rem 1rem -0.125rem rgba(148, 163, 184, 0.14);
 
   --neu-extruded-sm:
-    0 1px 2px rgba(0, 0, 0, 0.03),
-    0 3px 8px -1px rgba(148, 163, 184, 0.10);
+    0 0.0625rem 0.125rem rgba(0, 0, 0, 0.03),
+    0 0.1875rem 0.5rem -0.0625rem rgba(148, 163, 184, 0.10);
 
   --neu-extruded-xs:
-    0 1px 3px rgba(148, 163, 184, 0.12);
+    0 0.0625rem 0.1875rem rgba(148, 163, 184, 0.12);
 
   /* Inset Carved Grooves for Form Fields, Progress Tracks, Active Tabs */
   --neu-inset:
-    inset 0 1px 3px rgba(148, 163, 184, 0.12);
+    inset 0 0.0625rem 0.1875rem rgba(148, 163, 184, 0.12);
 
   --neu-inset-deep:
-    inset 0 2px 4px rgba(148, 163, 184, 0.16);
+    inset 0 0.125rem 0.25rem rgba(148, 163, 184, 0.16);
 
   /* Clean White Surfaces */
   --neu-convex: #ffffff;
@@ -6061,7 +5869,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .mobile-invoice-card,
 .enterprise-app-root .client-dropdown-menu {
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-md) !important;
   box-shadow: var(--neu-extruded) !important;
   color: var(--neu-ink) !important;
@@ -6084,19 +5892,19 @@ table.mu-grid tbody td {
 .enterprise-app-root .tier-card:hover,
 .enterprise-app-root .review-item-card:hover,
 .enterprise-app-root .rule-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
   box-shadow:
-    10px 10px 22px var(--neu-dark-deep),
-    -10px -10px 22px var(--neu-light) !important;
+    0.625rem 0.625rem 1.375rem var(--neu-dark-deep),
+    -0.625rem -0.625rem 1.375rem var(--neu-light) !important;
 }
 
 .enterprise-app-root .kpi-card-danger {
-  border-left: 4px solid var(--neu-rose) !important;
+  border-left: 0.25rem solid var(--neu-rose) !important;
 }
 
 .enterprise-app-root .tier-card-popular {
-  border: 2px solid var(--neu-primary) !important;
-  transform: translateY(-4px);
+  border: 0.125rem solid var(--neu-primary) !important;
+  transform: translateY(-0.25rem);
 }
 
 /* Elevated Tactile Icons */
@@ -6104,7 +5912,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .feat-icon,
 .enterprise-app-root .option-icon-box {
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-sm) !important;
   box-shadow: var(--neu-extruded-sm) !important;
 }
@@ -6140,16 +5948,16 @@ table.mu-grid tbody td {
 .enterprise-app-root .loader-progress-track {
   background: var(--neu-bg) !important;
   box-shadow: var(--neu-inset) !important;
-  border-radius: 999px !important;
-  height: 10px !important;
-  border: 1px solid rgba(203, 213, 225, 0.3) !important;
+  border-radius: 62.4375rem !important;
+  height: 0.625rem !important;
+  border: 0.0625rem solid rgba(203, 213, 225, 0.3) !important;
   overflow: hidden;
 }
 .enterprise-app-root .progress-fill,
 .enterprise-app-root .loader-progress-bar {
   background: linear-gradient(90deg, #2563eb, #059669) !important;
-  border-radius: 999px !important;
-  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.15) !important;
+  border-radius: 62.4375rem !important;
+  box-shadow: 0.125rem 0.125rem 0.25rem rgba(0, 0, 0, 0.15) !important;
 }
 
 /* ==========================================================================
@@ -6162,7 +5970,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .btn-grid-act,
 .enterprise-app-root .scanner-btn-close {
   background: var(--neu-convex) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-sm) !important;
   font-weight: 700 !important;
   color: var(--neu-ink) !important;
@@ -6180,7 +5988,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .quick-chip-btn:hover,
 .enterprise-app-root .google-auth-btn:hover {
   box-shadow: var(--neu-extruded) !important;
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
 }
 
 .enterprise-app-root .mu-btn:active,
@@ -6190,24 +5998,24 @@ table.mu-grid tbody td {
 .enterprise-app-root .mobile-nav-item:active {
   background: var(--neu-bg) !important;
   box-shadow: var(--neu-inset) !important;
-  transform: translateY(1px);
+  transform: translateY(0.0625rem);
 }
 
 .enterprise-app-root .mu-btn-primary,
 .enterprise-app-root .btn-auth-action,
 .enterprise-app-root .quick-chip-btn.bg-teal {
   background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.3) !important;
   color: #ffffff !important;
   box-shadow:
-    5px 5px 12px rgba(37, 99, 235, 0.4),
-    -4px -4px 10px var(--neu-light) !important;
+    0.3125rem 0.3125rem 0.75rem rgba(37, 99, 235, 0.4),
+    -0.25rem -0.25rem 0.625rem var(--neu-light) !important;
 }
 .enterprise-app-root .mu-btn-primary:active,
 .enterprise-app-root .btn-auth-action:active {
   box-shadow:
-    inset 3px 3px 6px #1e3a8a,
-    inset -3px -3px 6px #3b82f6 !important;
+    inset 0.1875rem 0.1875rem 0.375rem #1e3a8a,
+    inset -0.1875rem -0.1875rem 0.375rem #3b82f6 !important;
 }
 
 .enterprise-app-root .mu-btn-outline,
@@ -6220,48 +6028,48 @@ table.mu-grid tbody td {
 .enterprise-app-root .mu-btn-danger,
 .enterprise-app-root .btn-action-pdf {
   background: linear-gradient(145deg, #ef4444, #dc2626) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.3) !important;
   color: #ffffff !important;
   box-shadow:
-    4px 4px 10px rgba(220, 38, 38, 0.35),
-    -4px -4px 10px var(--neu-light) !important;
+    0.25rem 0.25rem 0.625rem rgba(220, 38, 38, 0.35),
+    -0.25rem -0.25rem 0.625rem var(--neu-light) !important;
 }
 .enterprise-app-root .mu-btn-danger:active {
   box-shadow:
-    inset 3px 3px 6px #991b1b,
-    inset -3px -3px 6px #ef4444 !important;
+    inset 0.1875rem 0.1875rem 0.375rem #991b1b,
+    inset -0.1875rem -0.1875rem 0.375rem #ef4444 !important;
 }
 
 .enterprise-app-root .btn-notice-pdf,
 .enterprise-app-root .btn-batch-notice-mobile {
   background: linear-gradient(145deg, #ef4444, #dc2626) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.3) !important;
   color: #ffffff !important;
   box-shadow:
-    3px 3px 8px rgba(220, 38, 38, 0.25),
-    -2px -2px 6px var(--neu-light) !important;
+    0.1875rem 0.1875rem 0.5rem rgba(220, 38, 38, 0.25),
+    -0.125rem -0.125rem 0.375rem var(--neu-light) !important;
 }
 .enterprise-app-root .btn-notice-email {
   background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.3) !important;
   color: #ffffff !important;
   box-shadow:
-    3px 3px 8px rgba(37, 99, 235, 0.25),
-    -2px -2px 6px var(--neu-light) !important;
+    0.1875rem 0.1875rem 0.5rem rgba(37, 99, 235, 0.25),
+    -0.125rem -0.125rem 0.375rem var(--neu-light) !important;
 }
 
 .enterprise-app-root .btn-google-sso {
   background: var(--neu-convex) !important;
   box-shadow: var(--neu-extruded-sm) !important;
   color: var(--neu-ink) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   font-weight: 600 !important;
 }
 
 .enterprise-app-root .btn-demo-quick {
   background: var(--neu-convex) !important;
   box-shadow: var(--neu-extruded-sm) !important;
-  border: 1px dashed var(--neu-primary) !important;
+  border: 0.0625rem dashed var(--neu-primary) !important;
   color: var(--neu-primary-dark) !important;
   font-weight: 700 !important;
 }
@@ -6279,7 +6087,7 @@ table.mu-grid tbody td {
 .enterprise-app-root select,
 .enterprise-app-root textarea {
   background: var(--neu-bg) !important;
-  border: 1px solid rgba(203, 213, 225, 0.45) !important;
+  border: 0.0625rem solid rgba(203, 213, 225, 0.45) !important;
   border-radius: var(--neu-radius-sm) !important;
   box-shadow: var(--neu-inset) !important;
   color: var(--neu-ink) !important;
@@ -6295,7 +6103,7 @@ table.mu-grid tbody td {
   border-color: var(--neu-primary) !important;
   box-shadow:
     var(--neu-inset),
-    0 0 0 2px rgba(37, 99, 235, 0.25) !important;
+    0 0 0 0.125rem rgba(37, 99, 235, 0.25) !important;
 }
 
 .enterprise-app-root .form-group label,
@@ -6315,7 +6123,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .pill-ready-3b,
 .enterprise-app-root .audit-period-tag,
 .enterprise-app-root .badge-frn {
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-pill) !important;
   box-shadow: var(--neu-extruded-xs) !important;
   background: var(--neu-surface) !important;
@@ -6343,28 +6151,28 @@ table.mu-grid tbody td {
 
 .enterprise-app-root .auth-station-hero-card {
   width: 100%;
-  max-width: 1100px;
-  min-height: 640px;
+  max-width: 68.75rem;
+  min-height: 40rem;
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
-  border-radius: 32px !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
+  border-radius: 2rem !important;
   box-shadow:
-    12px 12px 28px var(--neu-dark),
-    -12px -12px 28px var(--neu-light) !important;
+    0.75rem 0.75rem 1.75rem var(--neu-dark),
+    -0.75rem -0.75rem 1.75rem var(--neu-light) !important;
   overflow: hidden;
 }
 
 /* Showcase Panel: Sleek Dark Slate Enterprise Terminal */
 .enterprise-app-root .auth-showcase-panel {
   background: #0f172a !important;
-  border-radius: 32px 0 0 32px;
+  border-radius: 2rem 0 0 2rem;
   padding: 3.25rem 2.75rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: inset -6px 0 16px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: inset -0.375rem 0 1rem rgba(0, 0, 0, 0.35) !important;
   position: relative;
 }
 
@@ -6382,11 +6190,11 @@ table.mu-grid tbody td {
   gap: 0.5rem;
   padding: 0.4rem 0.85rem;
   background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 999px !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 62.4375rem !important;
   box-shadow:
-    inset 2px 2px 4px rgba(0, 0, 0, 0.5),
-    inset -2px -2px 4px rgba(255, 255, 255, 0.08) !important;
+    inset 0.125rem 0.125rem 0.25rem rgba(0, 0, 0, 0.5),
+    inset -0.125rem -0.125rem 0.25rem rgba(255, 255, 255, 0.08) !important;
   color: #60a5fa !important;
   font-size: 0.68rem;
   font-weight: 700;
@@ -6395,22 +6203,22 @@ table.mu-grid tbody td {
 }
 
 .enterprise-app-root .live-ping {
-  width: 7px;
-  height: 7px;
+  width: 0.4375rem;
+  height: 0.4375rem;
   border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  box-shadow: 0 0 0.5rem #10b981;
 }
 
 .enterprise-app-root .showcase-logo-ring {
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
+  width: 3.625rem;
+  height: 3.625rem;
+  border-radius: 1rem;
   background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.12) !important;
   box-shadow:
-    4px 4px 10px rgba(0, 0, 0, 0.45),
-    -4px -4px 10px rgba(255, 255, 255, 0.06) !important;
+    0.25rem 0.25rem 0.625rem rgba(0, 0, 0, 0.45),
+    -0.25rem -0.25rem 0.625rem rgba(255, 255, 255, 0.06) !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6434,7 +6242,7 @@ table.mu-grid tbody td {
   font-size: 0.7rem;
   font-weight: 800;
   padding: 0.2rem 0.5rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .enterprise-app-root .showcase-tagline {
@@ -6458,14 +6266,14 @@ table.mu-grid tbody td {
 }
 
 .enterprise-app-root .showcase-feature-item .feat-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.75rem;
   background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.1) !important;
   box-shadow:
-    3px 3px 6px rgba(0, 0, 0, 0.4),
-    -3px -3px 6px rgba(255, 255, 255, 0.05) !important;
+    0.1875rem 0.1875rem 0.375rem rgba(0, 0, 0, 0.4),
+    -0.1875rem -0.1875rem 0.375rem rgba(255, 255, 255, 0.05) !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6497,12 +6305,12 @@ table.mu-grid tbody td {
 
 .enterprise-app-root .showcase-statutory-trust-bar .trust-tag {
   background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08) !important;
   box-shadow:
-    inset 2px 2px 4px rgba(0, 0, 0, 0.45),
-    inset -2px -2px 4px rgba(255, 255, 255, 0.05) !important;
+    inset 0.125rem 0.125rem 0.25rem rgba(0, 0, 0, 0.45),
+    inset -0.125rem -0.125rem 0.25rem rgba(255, 255, 255, 0.05) !important;
   color: #cbd5e1 !important;
-  border-radius: 999px !important;
+  border-radius: 62.4375rem !important;
 }
 
 .enterprise-app-root .showcase-metrics-ticker {
@@ -6511,11 +6319,11 @@ table.mu-grid tbody td {
   align-items: center;
   padding: 1.1rem;
   background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 16px !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 1rem !important;
   box-shadow:
-    inset 3px 3px 6px rgba(0, 0, 0, 0.55),
-    inset -3px -3px 6px rgba(255, 255, 255, 0.05) !important;
+    inset 0.1875rem 0.1875rem 0.375rem rgba(0, 0, 0, 0.55),
+    inset -0.1875rem -0.1875rem 0.375rem rgba(255, 255, 255, 0.05) !important;
 }
 
 .enterprise-app-root .showcase-metrics-ticker .ticker-val {
@@ -6533,8 +6341,8 @@ table.mu-grid tbody td {
 }
 
 .enterprise-app-root .ticker-divider {
-  width: 1px;
-  height: 28px;
+  width: 0.0625rem;
+  height: 1.75rem;
   background: rgba(255, 255, 255, 0.1) !important;
 }
 
@@ -6559,7 +6367,7 @@ table.mu-grid tbody td {
   grid-template-columns: repeat(4, 1fr);
   gap: 0.4rem;
   background: var(--neu-bg) !important;
-  border: 1px solid rgba(203, 213, 225, 0.4) !important;
+  border: 0.0625rem solid rgba(203, 213, 225, 0.4) !important;
   border-radius: var(--neu-radius-md) !important;
   padding: 0.35rem !important;
   margin-bottom: 1.5rem;
@@ -6589,7 +6397,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .auth-tab-pill.active {
   background: var(--neu-surface) !important;
   color: var(--neu-primary) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   box-shadow: var(--neu-extruded-sm) !important;
 }
 
@@ -6608,12 +6416,12 @@ table.mu-grid tbody td {
 .enterprise-app-root .auth-alert-box.alert-success {
   background: #ecfdf5 !important;
   color: #065f46 !important;
-  border-left: 4px solid #10b981 !important;
+  border-left: 0.25rem solid #10b981 !important;
 }
 .enterprise-app-root .auth-alert-box.alert-error {
   background: #fef2f2 !important;
   color: #991b1b !important;
-  border-left: 4px solid #ef4444 !important;
+  border-left: 0.25rem solid #ef4444 !important;
 }
 
 .enterprise-app-root .auth-divider {
@@ -6630,7 +6438,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .auth-divider::after {
   content: "";
   flex: 1;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.6);
+  border-bottom: 0.0625rem solid rgba(203, 213, 225, 0.6);
 }
 .enterprise-app-root .auth-divider span {
   padding: 0 0.75rem;
@@ -6667,7 +6475,7 @@ table.mu-grid tbody td {
 }
 
 /* ==========================================================================
-   DESKTOP NEUMORPHIC COCKPIT LAYOUT (>= 1024px)
+   DESKTOP NEUMORPHIC COCKPIT LAYOUT (>= 64rem)
    ========================================================================== */
 .ca-dashboard-viewport {
   height: 100vh;
@@ -6679,17 +6487,17 @@ table.mu-grid tbody td {
 .ca-desktop-sidebar {
   display: flex !important;
   flex-direction: column !important;
-  width: 275px !important;
-  min-width: 275px !important;
-  height: calc(100vh - 32px) !important;
+  width: 17.1875rem !important;
+  min-width: 17.1875rem !important;
+  height: calc(100vh - 2rem) !important;
   position: sticky !important;
-  top: 16px !important;
-  margin: 16px 0 16px 16px !important;
+  top: 1rem !important;
+  margin: 1rem 0 1rem 1rem !important;
   padding: 1.35rem 1.15rem !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-lg) !important;
   box-shadow: var(--neu-extruded-sm) !important;
   z-index: 100 !important;
@@ -6702,7 +6510,7 @@ table.mu-grid tbody td {
   gap: 0.75rem;
   padding-bottom: 1.15rem;
   margin-bottom: 1.15rem;
-  border-bottom: 1px dashed rgba(203, 213, 225, 0.7);
+  border-bottom: 0.0625rem dashed rgba(203, 213, 225, 0.7);
 }
 
 .sidebar-logo-icon,
@@ -6714,7 +6522,7 @@ table.mu-grid tbody td {
   padding: 0.45rem;
   border-radius: var(--neu-radius-sm);
   background: var(--neu-surface);
-  border: 1px solid var(--neu-rim);
+  border: 0.0625rem solid var(--neu-rim);
   box-shadow: var(--neu-extruded-sm);
 }
 
@@ -6733,7 +6541,7 @@ table.mu-grid tbody td {
   font-size: 0.65rem;
   font-weight: 800;
   padding: 0.15rem 0.45rem;
-  border-radius: 6px;
+  border-radius: 0.375rem;
 }
 
 .sidebar-app-tier {
@@ -6750,13 +6558,13 @@ table.mu-grid tbody td {
   margin-bottom: 1.25rem;
   border-radius: var(--neu-radius-md);
   background: var(--neu-bg);
-  border: 1px solid rgba(203, 213, 225, 0.4);
+  border: 0.0625rem solid rgba(203, 213, 225, 0.4);
   box-shadow: var(--neu-inset);
 }
 
 .partner-avatar-ring {
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   flex-shrink: 0;
   border-radius: 50%;
   position: relative;
@@ -6773,11 +6581,11 @@ table.mu-grid tbody td {
   position: absolute;
   bottom: 0;
   right: 0;
-  width: 10px;
-  height: 10px;
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: 50%;
   background: #10b981;
-  border: 2px solid var(--neu-bg);
+  border: 0.125rem solid var(--neu-bg);
 }
 
 .partner-card-info {
@@ -6824,18 +6632,18 @@ table.mu-grid tbody td {
   margin-bottom: 1.25rem;
   border-radius: var(--neu-radius-sm);
   background: var(--neu-surface);
-  border: 1px solid var(--neu-rim);
+  border: 0.0625rem solid var(--neu-rim);
   box-shadow: var(--neu-extruded-sm);
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 .sidebar-client-selector:hover {
-  transform: translateY(-2px);
+  transform: translateY(-0.125rem);
   box-shadow: var(--neu-extruded);
   border-color: var(--neu-primary);
 }
 .sidebar-client-selector:focus-within {
   border-color: var(--neu-primary);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 0.125rem rgba(37, 99, 235, 0.2);
 }
 
 .sidebar-client-overlay-select {
@@ -6852,7 +6660,7 @@ table.mu-grid tbody td {
   background: transparent !important;
   border: none !important;
   outline: none !important;
-  font-size: 14px !important;
+  font-size: 0.875rem !important;
 }
 
 .mobile-client-select-overlay {
@@ -6906,7 +6714,7 @@ table.mu-grid tbody td {
   gap: 0.75rem;
   width: 100%;
   padding: 0.72rem 0.95rem;
-  border: 1px solid transparent;
+  border: 0.0625rem solid transparent;
   border-radius: var(--neu-radius-sm);
   background: transparent;
   color: var(--neu-muted);
@@ -6931,8 +6739,8 @@ table.mu-grid tbody td {
 .ca-sidebar-link.active {
   color: var(--neu-primary);
   background: var(--neu-bg);
-  border: 1px solid rgba(203, 213, 225, 0.45);
-  border-left: 3px solid var(--neu-primary) !important;
+  border: 0.0625rem solid rgba(203, 213, 225, 0.45);
+  border-left: 0.1875rem solid var(--neu-primary) !important;
   box-shadow: var(--neu-inset);
   font-weight: 800;
 }
@@ -6949,7 +6757,7 @@ table.mu-grid tbody td {
   gap: 0.4rem;
   border-radius: var(--neu-radius-sm);
   background: var(--neu-bg);
-  border: 1px solid rgba(203, 213, 225, 0.4);
+  border: 0.0625rem solid rgba(203, 213, 225, 0.4);
   box-shadow: var(--neu-inset);
 }
 .telemetry-header {
@@ -6963,8 +6771,8 @@ table.mu-grid tbody td {
   text-transform: uppercase;
 }
 .pulse-indicator {
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 50%;
   background: #10b981;
 }
@@ -6982,7 +6790,7 @@ table.mu-grid tbody td {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.72rem;
-  border: 1px solid var(--neu-rim);
+  border: 0.0625rem solid var(--neu-rim);
   border-radius: var(--neu-radius-sm);
   font-size: 0.82rem;
   font-weight: 800;
@@ -7024,8 +6832,8 @@ table.mu-grid tbody td {
   border-top: none !important;
   border-left: none !important;
   border-right: none !important;
-  border-bottom: 1px solid var(--neu-rim) !important;
-  box-shadow: 0 2px 8px -2px rgba(148, 163, 184, 0.12) !important;
+  border-bottom: 0.0625rem solid var(--neu-rim) !important;
+  box-shadow: 0 0.125rem 0.5rem -0.125rem rgba(148, 163, 184, 0.12) !important;
   flex-shrink: 0 !important;
   box-sizing: border-box !important;
 }
@@ -7055,7 +6863,7 @@ table.mu-grid tbody td {
 .crumb-client {
   color: var(--neu-primary) !important;
   font-weight: 800;
-  max-width: 260px;
+  max-width: 16.25rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7071,7 +6879,7 @@ table.mu-grid tbody td {
   font-weight: 800;
   color: var(--neu-primary);
   background: var(--neu-surface);
-  border: 1px solid var(--neu-rim);
+  border: 0.0625rem solid var(--neu-rim);
   box-shadow: var(--neu-extruded-xs);
   white-space: nowrap;
 }
@@ -7092,7 +6900,7 @@ table.mu-grid tbody td {
 .enterprise-app-root .btn-mobile-pdf-notice {
   background: linear-gradient(145deg, #ef4444, #dc2626) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.3) !important;
   border-radius: var(--neu-radius-sm) !important;
   font-weight: 700 !important;
   font-size: 0.72rem !important;
@@ -7101,14 +6909,14 @@ table.mu-grid tbody td {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3) !important;
+  box-shadow: 0 0.0625rem 0.1875rem rgba(220, 38, 38, 0.3) !important;
   transition: all 0.15s ease;
 }
 .enterprise-app-root .btn-email-grid,
 .enterprise-app-root .btn-mobile-email-notice {
   background: #ffffff !important;
   color: var(--neu-primary) !important;
-  border: 1px solid var(--neu-rim) !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
   border-radius: var(--neu-radius-sm) !important;
   font-weight: 700 !important;
   font-size: 0.72rem !important;
@@ -7121,16 +6929,16 @@ table.mu-grid tbody td {
   transition: all 0.15s ease;
 }
 .enterprise-app-root .btn-pdf-grid:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(220, 38, 38, 0.4) !important;
+  transform: translateY(-0.0625rem);
+  box-shadow: 0 0.1875rem 0.5rem rgba(220, 38, 38, 0.4) !important;
 }
 .enterprise-app-root .btn-email-grid:hover {
-  transform: translateY(-1px);
+  transform: translateY(-0.0625rem);
   border-color: var(--neu-primary) !important;
 }
 
 .ca-main-content-layout .workspace-wrapper {
-  padding: 1.5rem 16px 2rem 16px;
+  padding: 1.5rem 1rem 2rem 1rem;
   max-width: none;
 }
 
@@ -7155,32 +6963,32 @@ table.mu-grid tbody td {
   letter-spacing: 0.06em;
   color: var(--neu-muted);
   background: transparent;
-  border-bottom: 1px solid rgba(203, 213, 225, 0.6);
+  border-bottom: 0.0625rem solid rgba(203, 213, 225, 0.6);
 }
 .enterprise-app-root .recon-grid-table td {
   padding: 0.85rem 1rem;
   font-size: 0.84rem;
   color: var(--neu-ink);
   background: var(--neu-surface);
-  border-top: 1px solid var(--neu-rim);
-  border-bottom: 1px solid var(--neu-rim);
+  border-top: 0.0625rem solid var(--neu-rim);
+  border-bottom: 0.0625rem solid var(--neu-rim);
   transition: all 0.15s ease;
 }
 .enterprise-app-root .recon-grid-table tr td:first-child {
-  border-left: 1px solid var(--neu-rim);
+  border-left: 0.0625rem solid var(--neu-rim);
   border-top-left-radius: var(--neu-radius-sm);
   border-bottom-left-radius: var(--neu-radius-sm);
 }
 .enterprise-app-root .recon-grid-table tr td:last-child {
-  border-right: 1px solid var(--neu-rim);
+  border-right: 0.0625rem solid var(--neu-rim);
   border-top-right-radius: var(--neu-radius-sm);
   border-bottom-right-radius: var(--neu-radius-sm);
 }
 .enterprise-app-root .recon-grid-table tr:hover td {
   box-shadow:
-    3px 3px 8px var(--neu-dark),
-    -3px -3px 8px var(--neu-light);
-  transform: translateY(-1px);
+    0.1875rem 0.1875rem 0.5rem var(--neu-dark),
+    -0.1875rem -0.1875rem 0.5rem var(--neu-light);
+  transform: translateY(-0.0625rem);
 }
 
 /* Desktop hides mobile-only pieces */
@@ -7213,17 +7021,17 @@ table.mu-grid tbody td {
    ========================================================================== */
 .enterprise-app-root .modern-ca-loader-overlay {
   background: rgba(240, 243, 248, 0.82) !important;
-  backdrop-filter: blur(8px) !important;
+  backdrop-filter: blur(0.5rem) !important;
 }
 .enterprise-app-root .modern-loader-modal,
 .enterprise-app-root .scanner-modal-box,
 .enterprise-app-root .review-modal-box {
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
-  border-radius: 28px !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
+  border-radius: 1.75rem !important;
   box-shadow:
-    14px 14px 28px var(--neu-dark-deep),
-    -14px -14px 28px var(--neu-light) !important;
+    0.875rem 0.875rem 1.75rem var(--neu-dark-deep),
+    -0.875rem -0.875rem 1.75rem var(--neu-light) !important;
   color: var(--neu-ink) !important;
 }
 .enterprise-app-root .loader-title {
@@ -7237,11 +7045,11 @@ table.mu-grid tbody td {
 
 .enterprise-app-root .modern-floating-toast {
   background: var(--neu-surface) !important;
-  border: 1px solid var(--neu-rim) !important;
-  border-radius: 20px !important;
+  border: 0.0625rem solid var(--neu-rim) !important;
+  border-radius: 1.25rem !important;
   box-shadow:
-    8px 8px 18px var(--neu-dark-deep),
-    -8px -8px 18px var(--neu-light) !important;
+    0.5rem 0.5rem 1.125rem var(--neu-dark-deep),
+    -0.5rem -0.5rem 1.125rem var(--neu-light) !important;
 }
 .enterprise-app-root .toast-body-text {
   color: var(--neu-ink) !important;
@@ -7254,16 +7062,16 @@ table.mu-grid tbody td {
 }
 
 /* Responsive adjustments */
-@media (min-width: 1024px) and (max-width: 1360px) {
+@media (min-width: 64rem) and (max-width: 85rem) {
   .desktop-topbar-actions .mu-btn span { display: none; }
   .desktop-topbar-actions .mu-btn { padding: 0.6rem 0.75rem !important; }
   .enterprise-app-root .kpi-metrics-row { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* ==========================================================================
-   LIGHT-COLOR NEUMORPHIC MOBILE COMPANION LAYOUT (< 1024px)
+   LIGHT-COLOR NEUMORPHIC MOBILE COMPANION LAYOUT (< 64rem)
    ========================================================================== */
-@media (max-width: 1400px) and (min-width: 1024px) {
+@media (max-width: 87.5rem) and (min-width: 64rem) {
   .ca-cockpit-topbar {
     padding: 0.75rem 1rem !important;
   }
@@ -7275,11 +7083,11 @@ table.mu-grid tbody td {
     font-size: 0.72rem !important;
   }
   .crumb-client {
-    max-width: 160px !important;
+    max-width: 10rem !important;
   }
 }
 
-@media (max-width: 1200px) and (min-width: 1024px) {
+@media (max-width: 75rem) and (min-width: 64rem) {
   .desktop-topbar-actions .btn-action-email-client span,
   .desktop-topbar-actions .btn-action-export span {
     display: none;
@@ -7290,14 +7098,14 @@ table.mu-grid tbody td {
   }
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 63.9375rem) {
   .ca-desktop-sidebar {
     display: none !important;
   }
 
   .ca-dashboard-viewport {
     flex-direction: column;
-    padding-bottom: 96px;
+    padding-bottom: 6rem;
   }
 
   .ca-cockpit-topbar {
@@ -7311,10 +7119,10 @@ table.mu-grid tbody td {
     border-top: none !important;
     border-left: none !important;
     border-right: none !important;
-    border-bottom: 1px solid var(--neu-rim) !important;
+    border-bottom: 0.0625rem solid var(--neu-rim) !important;
     background: #ffffff !important;
     padding: 0.65rem 0.95rem !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+    box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.05) !important;
     z-index: 100 !important;
   }
 
@@ -7340,14 +7148,14 @@ table.mu-grid tbody td {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    max-width: 150px;
+    max-width: 9.375rem;
     padding: 0.4rem 0.7rem;
     border-radius: var(--neu-radius-sm);
     font-size: 0.74rem;
     font-weight: 800;
     color: var(--neu-ink);
     background: var(--neu-surface);
-    border: 1px solid var(--neu-rim);
+    border: 0.0625rem solid var(--neu-rim);
     box-shadow: var(--neu-extruded-xs);
     cursor: pointer;
   }
@@ -7357,8 +7165,8 @@ table.mu-grid tbody td {
     text-overflow: ellipsis;
   }
   .mobile-quick-scan-btn {
-    width: 38px;
-    height: 38px;
+    width: 2.375rem;
+    height: 2.375rem;
     flex-shrink: 0;
     border: none;
     border-radius: var(--neu-radius-sm);
@@ -7394,7 +7202,7 @@ table.mu-grid tbody td {
     align-items: center;
     gap: 0.4rem;
     padding: 0.65rem 1rem;
-    border-radius: 999px !important;
+    border-radius: 62.4375rem !important;
     font-size: 0.76rem;
     white-space: nowrap;
     box-shadow: var(--neu-extruded-sm) !important;
@@ -7409,11 +7217,11 @@ table.mu-grid tbody td {
     flex-direction: column;
     align-items: flex-start;
     padding: 0.95rem 0.85rem !important;
-    border-radius: 18px !important;
+    border-radius: 1.125rem !important;
   }
   .enterprise-app-root .kpi-icon-wrap {
-    width: 36px !important;
-    height: 36px !important;
+    width: 2.25rem !important;
+    height: 2.25rem !important;
   }
   .enterprise-app-root .kpi-label {
     font-size: 0.62rem !important;
@@ -7445,8 +7253,8 @@ table.mu-grid tbody td {
     gap: 0.45rem;
   }
   .feed-pulse-dot {
-    width: 8px;
-    height: 8px;
+    width: 0.5rem;
+    height: 0.5rem;
     border-radius: 50%;
     background: var(--neu-rose);
   }
@@ -7471,14 +7279,14 @@ table.mu-grid tbody td {
   }
   .enterprise-app-root .mobile-invoice-card {
     padding: 1rem !important;
-    border-radius: 18px !important;
+    border-radius: 1.125rem !important;
     box-shadow: var(--neu-extruded-sm) !important;
   }
   .mobile-invoice-card.card-discrepancy {
-    border-left: 4px solid var(--neu-rose) !important;
+    border-left: 0.25rem solid var(--neu-rose) !important;
   }
   .mobile-invoice-card.card-matched {
-    border-left: 4px solid var(--neu-emerald) !important;
+    border-left: 0.25rem solid var(--neu-emerald) !important;
   }
   .mobile-inv-top {
     display: flex;
@@ -7504,9 +7312,9 @@ table.mu-grid tbody td {
     gap: 0.5rem;
     padding: 0.65rem;
     margin-bottom: 0.7rem;
-    border-radius: 12px;
+    border-radius: 0.75rem;
     background: var(--neu-bg);
-    border: 1px solid rgba(203, 213, 225, 0.4);
+    border: 0.0625rem solid rgba(203, 213, 225, 0.4);
     box-shadow: var(--neu-inset);
   }
   .meta-item {
@@ -7564,7 +7372,7 @@ table.mu-grid tbody td {
     font-weight: 800;
     color: var(--neu-emerald);
     background: var(--neu-surface);
-    border: 1px solid var(--neu-rim);
+    border: 0.0625rem solid var(--neu-rim);
     box-shadow: var(--neu-extruded-xs);
   }
   .mobile-empty-cards {
@@ -7584,7 +7392,7 @@ table.mu-grid tbody td {
 
   .enterprise-app-root .audit-sheet-surface {
     padding: 1rem !important;
-    border-radius: 18px !important;
+    border-radius: 1.125rem !important;
     overflow-x: auto;
   }
 
@@ -7592,19 +7400,19 @@ table.mu-grid tbody td {
   .ca-mobile-bottom-nav {
     display: flex !important;
     position: fixed;
-    left: 14px;
-    right: 14px;
-    bottom: 12px;
-    height: 68px;
+    left: 0.875rem;
+    right: 0.875rem;
+    bottom: 0.75rem;
+    height: 4.25rem;
     z-index: 9999;
     align-items: center;
     justify-content: space-around;
-    border-radius: 22px;
+    border-radius: 1.375rem;
     background: var(--neu-surface);
-    border: 1px solid var(--neu-rim);
+    border: 0.0625rem solid var(--neu-rim);
     box-shadow:
-      6px 6px 16px var(--neu-dark-deep),
-      -6px -6px 16px var(--neu-light);
+      0.375rem 0.375rem 1rem var(--neu-dark-deep),
+      -0.375rem -0.375rem 1rem var(--neu-light);
   }
   .ca-mobile-bottom-nav .mobile-nav-item {
     display: flex;
@@ -7613,7 +7421,7 @@ table.mu-grid tbody td {
     gap: 0.2rem;
     padding: 0.4rem 0.55rem;
     border: none;
-    border-radius: 12px;
+    border-radius: 0.75rem;
     background: transparent;
     color: var(--neu-muted);
     font-size: 0.64rem;
@@ -7627,7 +7435,7 @@ table.mu-grid tbody td {
   .ca-mobile-bottom-nav .mobile-nav-item.tab-active {
     color: var(--neu-primary) !important;
     background: var(--neu-bg);
-    border: 1px solid rgba(203, 213, 225, 0.4);
+    border: 0.0625rem solid rgba(203, 213, 225, 0.4);
     box-shadow: var(--neu-inset);
   }
   .ca-mobile-bottom-nav .mobile-nav-item.tab-active i {
@@ -7638,21 +7446,21 @@ table.mu-grid tbody td {
     color: var(--neu-rose) !important;
   }
   .mobile-nav-center-scan {
-    margin-top: -28px;
+    margin-top: -1.75rem;
   }
   .center-scan-circle {
-    width: 52px;
-    height: 52px;
+    width: 3.25rem;
+    height: 3.25rem;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #ffffff;
     background: linear-gradient(145deg, #3b82f6, #1d4ed8);
-    border: 3px solid var(--neu-bg);
+    border: 0.1875rem solid var(--neu-bg);
     box-shadow:
-      5px 5px 12px rgba(37, 99, 235, 0.4),
-      -4px -4px 10px var(--neu-light);
+      0.3125rem 0.3125rem 0.75rem rgba(37, 99, 235, 0.4),
+      -0.25rem -0.25rem 0.625rem var(--neu-light);
   }
   .center-scan-circle i {
     font-size: 1.4rem;
@@ -7666,9 +7474,9 @@ table.mu-grid tbody td {
   }
   .enterprise-app-root .auth-station-hero-card {
     display: block !important;
-    max-width: 460px !important;
+    max-width: 28.75rem !important;
     padding: 1.5rem 1.15rem !important;
-    border-radius: 24px !important;
+    border-radius: 1.5rem !important;
   }
   .auth-showcase-panel {
     display: none !important;
@@ -7705,7 +7513,7 @@ table.mu-grid tbody td {
   .enterprise-app-root .modern-floating-toast {
     left: 1rem;
     right: 1rem;
-    bottom: 96px;
+    bottom: 6rem;
     max-width: none;
   }
   .enterprise-app-root .enterprise-desktop-footer {

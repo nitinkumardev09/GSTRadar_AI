@@ -1,14 +1,17 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Entities;
 using GSTRadar.Api.Domain.Enums;
+using GSTRadar.Api.Extensions;
 using GSTRadar.Api.Services;
 
 namespace GSTRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class InvoicesController : ControllerBase
 {
     private readonly GSTRadarDbContext _db;
@@ -25,8 +28,30 @@ public class InvoicesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetInvoices([FromQuery] Guid? clientId)
     {
+        var firmId = User.GetFirmId();
         var query = _db.Invoices.AsQueryable();
-        if (clientId.HasValue)
+
+        if (firmId.HasValue)
+        {
+            var firmClientIds = await _db.Clients
+                .Where(c => c.FirmId == firmId.Value)
+                .Select(c => c.Id)
+                .ToListAsync();
+
+            if (clientId.HasValue)
+            {
+                if (!firmClientIds.Contains(clientId.Value))
+                {
+                    return Forbid("Client does not belong to your CA firm.");
+                }
+                query = query.Where(i => i.ClientId == clientId.Value);
+            }
+            else
+            {
+                query = query.Where(i => firmClientIds.Contains(i.ClientId));
+            }
+        }
+        else if (clientId.HasValue)
         {
             query = query.Where(i => i.ClientId == clientId.Value);
         }
@@ -36,37 +61,39 @@ public class InvoicesController : ControllerBase
     }
 
     [HttpGet("sample-discrepancies")]
-    public async Task<IActionResult> GetSampleDiscrepancies([FromQuery] Guid? clientId)
+    public async Task<IActionResult> GetDiscrepancies([FromQuery] Guid? clientId)
     {
+        var firmId = User.GetFirmId();
         var query = _db.Invoices.AsQueryable();
-        if (clientId.HasValue)
+
+        if (firmId.HasValue)
+        {
+            var firmClientIds = await _db.Clients
+                .Where(c => c.FirmId == firmId.Value)
+                .Select(c => c.Id)
+                .ToListAsync();
+
+            if (clientId.HasValue)
+            {
+                if (!firmClientIds.Contains(clientId.Value))
+                {
+                    return Forbid("Client does not belong to your CA firm.");
+                }
+                query = query.Where(i => i.ClientId == clientId.Value);
+            }
+            else
+            {
+                query = query.Where(i => firmClientIds.Contains(i.ClientId));
+            }
+        }
+        else if (clientId.HasValue)
         {
             query = query.Where(i => i.ClientId == clientId.Value);
         }
 
-        var invoices = await query.ToListAsync();
+        var invoices = await query.OrderByDescending(i => i.InvoiceDate).ToListAsync();
 
-        if (!invoices.Any())
-        {
-            // Fallback sample if no client invoices found
-            return Ok(new[]
-            {
-                new {
-                    id = "inv-101",
-                    vendorName = "Apex Industrial Steels",
-                    vendorGstin = "07AAACA1234F1Z8",
-                    vendorPhone = "9876543210",
-                    invoiceNumber = "INV-2024-884",
-                    invoiceDate = "2026-09-18",
-                    taxableValue = 245000m,
-                    taxAmount = 44100m,
-                    reconStatus = "NOT_IN_2B",
-                    blockedItc = 44100m,
-                    notes = "Vendor did not file GSTR-1 for Sep 2026. Complete ITC blocked under Sec 16(2)(aa)."
-                }
-            });
-        }
-
+        // 100% Real Database records only - no hardcoded synthetic data
         var response = invoices.Select(i => new
         {
             id = i.Id.ToString(),
@@ -77,7 +104,12 @@ public class InvoicesController : ControllerBase
             invoiceDate = i.InvoiceDate.ToString("yyyy-MM-dd"),
             taxableValue = i.TaxableValue,
             taxAmount = i.TotalTax,
+            booksTax = i.TotalTax,
+            portalTax = i.ReconStatus == ReconStatus.MATCHED 
+                ? i.TotalTax.ToString("F2") 
+                : (i.ReconStatus == ReconStatus.NOT_IN_2B ? "0.00 (Missing)" : Math.Max(0, i.TotalTax - i.BlockedItc).ToString("F2")),
             reconStatus = i.ReconStatus.ToString(),
+            status = i.ReconStatus.ToString(),
             blockedItc = i.BlockedItc,
             notes = i.ReconStatus == ReconStatus.MATCHED 
                 ? "Reconciled with 100% eligibility. Fully matched with official GSTR-2B portal records."
@@ -102,13 +134,33 @@ public class InvoicesController : ControllerBase
             );
         }
 
-        // If a valid ClientId is provided, persist invoice, discrepancy & increment scan quota
-        if (req.ClientId.HasValue)
+        // Target client verification
+        Guid? targetClientId = req.ClientId;
+        var firmId = User.GetFirmId();
+
+        if (firmId.HasValue && !targetClientId.HasValue)
         {
+            targetClientId = await _db.Clients
+                .Where(c => c.FirmId == firmId.Value)
+                .Select(c => c.Id)
+                .FirstOrDefaultAsync();
+        }
+
+        if (targetClientId.HasValue)
+        {
+            if (firmId.HasValue)
+            {
+                var belongs = await _db.Clients.AnyAsync(c => c.Id == targetClientId.Value && c.FirmId == firmId.Value);
+                if (!belongs)
+                {
+                    return Forbid("Client does not belong to your CA firm.");
+                }
+            }
+
             var invoice = new Invoice
             {
                 Id = Guid.NewGuid(),
-                ClientId = req.ClientId.Value,
+                ClientId = targetClientId.Value,
                 VendorGstin = req.VendorGstin ?? "07AAACA1234F1Z8",
                 VendorName = req.VendorName,
                 VendorPhone = req.VendorPhone,
@@ -123,6 +175,7 @@ public class InvoicesController : ControllerBase
                 BlockedItc = outcome.BlockedItc
             };
             _db.Invoices.Add(invoice);
+            await _db.SaveChangesAsync();
 
             if (outcome.BlockedItc > 0)
             {
@@ -130,7 +183,7 @@ public class InvoicesController : ControllerBase
                 {
                     Id = Guid.NewGuid(),
                     InvoiceId = invoice.Id,
-                    ClientId = req.ClientId.Value,
+                    ClientId = targetClientId.Value,
                     MismatchType = outcome.Status,
                     BlockedItc = outcome.BlockedItc,
                     Notes = outcome.Notes,
@@ -139,19 +192,19 @@ public class InvoicesController : ControllerBase
                 _db.Discrepancies.Add(discrepancy);
             }
 
-            // Record audit log
+            // Record immutable audit trail
             _db.AuditLogs.Add(new AuditLog
             {
-                ClientId = req.ClientId.Value,
+                ClientId = targetClientId.Value,
                 Action = "SCAN_RECONCILED",
-                Details = $"Invoice #{req.InvoiceNumber} ({req.VendorName}) scanned. Status: {outcome.Status}, Blocked ITC: ₹{outcome.BlockedItc:N2}."
+                Details = $"Invoice #{req.InvoiceNumber} ({req.VendorName}) scanned. Status: {outcome.Status}, Blocked ITC: ₹{outcome.BlockedItc:N2}.",
+                CreatedAt = DateTime.UtcNow
             });
 
-            // Increment scans used on firm subscription if available
-            var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == req.ClientId.Value);
-            if (client?.FirmId != null)
+            // Increment scans used on firm subscription
+            if (firmId.HasValue)
             {
-                var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.FirmId == client.FirmId.Value);
+                var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.FirmId == firmId.Value);
                 if (sub != null)
                 {
                     sub.ScansUsed += 1;

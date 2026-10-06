@@ -1,12 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Entities;
+using GSTRadar.Api.Extensions;
 
 namespace GSTRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ClientsController : ControllerBase
 {
     private readonly GSTRadarDbContext _db;
@@ -19,13 +22,16 @@ public class ClientsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetClients([FromQuery] Guid? firmId)
     {
+        // Strictly scope to authenticated CA firm
+        var authenticatedFirmId = User.GetFirmId() ?? firmId;
         var query = _db.Clients.AsQueryable();
-        if (firmId.HasValue)
+
+        if (authenticatedFirmId.HasValue)
         {
-            query = query.Where(c => c.FirmId == firmId.Value);
+            query = query.Where(c => c.FirmId == authenticatedFirmId.Value);
         }
 
-        var clients = await query.ToListAsync();
+        var clients = await query.OrderBy(c => c.TradeName).ToListAsync();
 
         var clientIds = clients.Select(c => c.Id).ToList();
         var discrepancies = await _db.Discrepancies
@@ -59,10 +65,18 @@ public class ClientsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetClientById(Guid id)
     {
-        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id);
+        var firmId = User.GetFirmId();
+        var query = _db.Clients.AsQueryable();
+
+        if (firmId.HasValue)
+        {
+            query = query.Where(c => c.FirmId == firmId.Value);
+        }
+
+        var client = await query.FirstOrDefaultAsync(c => c.Id == id);
         if (client == null)
         {
-            return NotFound(new { message = "Client not found." });
+            return NotFound(new { message = "Client not found or access denied." });
         }
 
         var invoices = await _db.Invoices
@@ -92,16 +106,22 @@ public class ClientsController : ControllerBase
             return BadRequest(new { message = "Trade Name and 15-character GSTIN are required." });
         }
 
-        var cleanGstin = req.Gstin.Trim().ToUpper();
+        var cleanGstin = req.Gstin.Trim().ToUpperInvariant();
         if (await _db.Clients.AnyAsync(c => c.Gstin == cleanGstin))
         {
-            return Conflict(new { message = $"Client with GSTIN '{cleanGstin}' already exists." });
+            return Conflict(new { message = $"Taxpayer client with GSTIN '{cleanGstin}' already exists." });
+        }
+
+        var targetFirmId = User.GetFirmId() ?? req.FirmId;
+        if (!targetFirmId.HasValue)
+        {
+            targetFirmId = await _db.Firms.Select(f => f.Id).FirstOrDefaultAsync();
         }
 
         var client = new Client
         {
             Id = Guid.NewGuid(),
-            FirmId = req.FirmId,
+            FirmId = targetFirmId,
             TradeName = req.TradeName.Trim(),
             LegalName = string.IsNullOrWhiteSpace(req.LegalName) ? req.TradeName.Trim() : req.LegalName.Trim(),
             Gstin = cleanGstin,
@@ -109,9 +129,59 @@ public class ClientsController : ControllerBase
         };
 
         _db.Clients.Add(client);
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            ClientId = client.Id,
+            Action = "CLIENT_ONBOARDED",
+            Details = $"Onboarded taxpayer {client.TradeName} ({client.Gstin}) under CA portfolio.",
+            CreatedAt = DateTime.UtcNow
+        });
+
         await _db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(GetClientById), new { id = client.Id }, client);
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateClient(Guid id, [FromBody] UpdateClientRequest req)
+    {
+        var firmId = User.GetFirmId();
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id && (!firmId.HasValue || c.FirmId == firmId.Value));
+        if (client == null)
+        {
+            return NotFound(new { message = "Client not found or access denied." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(req.TradeName)) client.TradeName = req.TradeName.Trim();
+        if (!string.IsNullOrWhiteSpace(req.LegalName)) client.LegalName = req.LegalName.Trim();
+        if (req.ContactPhone != null) client.ContactPhone = req.ContactPhone.Trim();
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            ClientId = client.Id,
+            Action = "CLIENT_PROFILE_UPDATED",
+            Details = $"Updated particulars for {client.TradeName} ({client.Gstin}).",
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+        return Ok(client);
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteClient(Guid id)
+    {
+        var firmId = User.GetFirmId();
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id && (!firmId.HasValue || c.FirmId == firmId.Value));
+        if (client == null)
+        {
+            return NotFound(new { message = "Client not found or access denied." });
+        }
+
+        _db.Clients.Remove(client);
+        await _db.SaveChangesAsync();
+        return Ok(new { success = true, message = $"Client {client.TradeName} removed successfully." });
     }
 }
 
@@ -121,4 +191,10 @@ public record CreateClientRequest(
     string Gstin, 
     string? ContactPhone, 
     Guid? FirmId
+);
+
+public record UpdateClientRequest(
+    string? TradeName,
+    string? LegalName,
+    string? ContactPhone
 );

@@ -145,9 +145,9 @@ export class PaymentService {
             }
           },
           prefill: {
-            name: opts.partnerName || 'CA Nitin Sharma',
-            email: opts.email || 'sharma.ca@firm.in',
-            contact: opts.phone || '+919876543200'
+            name: opts.partnerName || '',
+            email: opts.email || '',
+            contact: opts.phone || ''
           },
           theme: {
             color: '#2563eb' // GSTRadar Royal Sapphire

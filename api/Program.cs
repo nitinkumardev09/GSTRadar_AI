@@ -51,6 +51,11 @@ builder.Services.AddSingleton<IOtpService, OtpService>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 
+// Configure Zero-Cloud Egress JWT Bearer Authentication & Authorization
+builder.Services.AddAuthentication("Bearer")
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, JwtAuthenticationHandler>("Bearer", null);
+builder.Services.AddAuthorization();
+
 // Enable CORS for universal MulanJS frontend (Web PWA, local dev, Capacitor origins)
 builder.Services.AddCors(options =>
 {
@@ -85,6 +90,7 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseCors("AllowMulanClient");
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

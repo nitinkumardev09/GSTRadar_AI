@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sample GST Tax Invoice for Camera OCR Testing - GSTRadar AI</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 15mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+    .instructions-card {
+      max-width: 50rem;
+      width: 100%;
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 0.75rem;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 0.25rem 0.75rem rgba(0,0,0,0.15);
+    }
+    .instructions-card h2 {
+      font-size: 1.15rem;
+      color: #38bdf8;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .instructions-card p {
+      font-size: 0.875rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .instructions-card ol {
+      margin-top: 0.5rem;
+      margin-left: 1.25rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .instructions-card ol li {
+      margin-bottom: 0.25rem;
+    }
+    .print-btn-bar {
+      margin-top: 0.75rem;
+      display: flex;
+      gap: 0.75rem;
+    }
+    .btn {
+      padding: 0.5rem 1rem;
+      border-radius: 0.375rem;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: none;
+    }
+    .btn-print {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+    .invoice-container {
+      width: 100%;
+      max-width: 50rem;
+      background: #ffffff;
+      padding: 2.5rem;
+      border: 0.125rem solid #0f172a;
+      border-radius: 0.25rem;
+      box-shadow: 0 0.5rem 1.5rem rgba(0,0,0,0.1);
+    }
+    .inv-header {
+      text-align: center;
+      border-bottom: 0.125rem solid #0f172a;
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+    }
+    .inv-title {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 0.05rem;
+      text-transform: uppercase;
+      color: #0f172a;
+    }
+    .inv-subtitle {
+      font-size: 0.75rem;
+      color: #475569;
+      margin-top: 0.25rem;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      border-bottom: 0.0625rem solid #cbd5e1;
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+    }
+    .meta-box h3 {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 0.25rem;
+    }
+    .meta-box p {
+      font-size: 0.85rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .highlight-gstin {
+      font-family: monospace;
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      display: inline-block;
+      margin: 0.25rem 0;
+    }
+    .highlight-inv {
+      font-family: monospace;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #b91c1c;
+      background: #fee2e2;
+      padding: 0.125rem 0.375rem;
+      border-radius: 0.25rem;
+      display: inline-block;
+    }
+    table.items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0;
+      font-size: 0.85rem;
+    }
+    table.items-table th {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+    table.items-table th.text-right, table.items-table td.text-right {
+      text-align: right;
+    }
+    table.items-table td {
+      padding: 0.625rem 0.75rem;
+      border-bottom: 0.0625rem solid #e2e8f0;
+      color: #1e293b;
+    }
+    table.items-table tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .summary-section {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 1rem;
+    }
+    .summary-table {
+      width: 22rem;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .summary-table td {
+      padding: 0.375rem 0.5rem;
+    }
+    .summary-table tr.total-row {
+      border-top: 0.125rem solid #0f172a;
+      border-bottom: 0.125rem double #0f172a;
+      font-size: 1.05rem;
+      font-weight: 900;
+      background: #f1f5f9;
+    }
+    .font-mono {
+      font-family: monospace;
+      font-weight: bold;
+    }
+    .statutory-declaration {
+      margin-top: 1.5rem;
+      padding-top: 0.75rem;
+      border-top: 0.0625rem solid #cbd5e1;
+      font-size: 0.75rem;
+      color: #64748b;
+      line-height: 1.4;
+    }
+    .signature-area {
+      margin-top: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .stamp-box {
+      border: 0.0625rem dashed #94a3b8;
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.375rem;
+      color: #64748b;
+      font-size: 0.75rem;
+      text-align: center;
+    }
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .instructions-card {
+        display: none;
+      }
+      .invoice-container {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="instructions-card">
+    <h2>🎯 Camera OCR AI Testing Instructions</h2>
+    <p>This is a standard statutory GST Tax Invoice (Section 31 & Rule 46 of CGST Act 2017) formatted with high contrast for mobile camera scanning.</p>
+    <ol>
+      <li><strong>Option A (Mobile Camera):</strong> Open GSTRadar AI on your phone (<code>http://192.168.1.4:1016</code>), tap the teal <strong>Scan Bill</strong> button in the bottom navigation or top bar, and point the camera at this invoice on your monitor.</li>
+      <li><strong>Option B (Screenshot / Upload):</strong> Take a screenshot of this invoice, click <strong>Scan Bill</strong>, and choose this image.</li>
+      <li>Watch the on-device Edge OCR extract the <strong>GSTIN</strong>, <strong>Invoice #</strong>, <strong>Date</strong>, and <strong>Taxable/GST values</strong> in milliseconds and reconcile it instantly with Section 16(2)(aa)!</li>
+    </ol>
+    <div class="print-btn-bar">
+      <button class="btn btn-print" onclick="window.print()">🖨️ Print Invoice / Save as PDF</button>
+    </div>
+  </div>
+
+  <div class="invoice-container">
+    <div class="inv-header">
+      <div class="inv-title">TAX INVOICE</div>
+      <div class="inv-subtitle">(Issued under Section 31 of CGST Act, 2017 read with Rule 46 of CGST Rules, 2017)</div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-box">
+        <h3>APEX INDUSTRIAL STEELS PRIVATE LIMITED</h3>
+        <p>Plot No. 42, MIDC Industrial Area, Phase II</p>
+        <p>Andheri East, Mumbai, Maharashtra - 400093</p>
+        <p>State: <strong>Maharashtra (Code: 27)</strong></p>
+        <p>Supplier GSTIN:</p>
+        <div class="highlight-gstin">27AAACA1234F1Z8</div>
+      </div>
+
+      <div class="meta-box" style="text-align: right;">
+        <p>Invoice Number:</p>
+        <div class="highlight-inv">INV-2026-9042</div>
+        <p style="margin-top: 0.5rem;">Invoice Date: <strong>18/09/2026</strong></p>
+        <p>Place of Supply: <strong>Maharashtra (27)</strong></p>
+        <p>Reverse Charge Applicable: <strong>NO</strong></p>
+        <p>Due Date: <strong>30/09/2026</strong></p>
+      </div>
+    </div>
+
+    <div class="meta-grid" style="border-bottom: none; margin-bottom: 0.5rem;">
+      <div class="meta-box">
+        <p style="font-size: 0.8rem; color: #64748b; text-transform: uppercase;">BILL TO / RECIPIENT:</p>
+        <h3 style="margin-top: 0.25rem;">RAJESH TRADING COMPANY</h3>
+        <p>Gala No. 14, Commercial Complex, S.V. Road</p>
+        <p>Bandra West, Mumbai - 400050</p>
+        <p>GSTIN: <strong>27AABCT8844D1Z2</strong></p>
+      </div>
+      <div class="meta-box" style="text-align: right;">
+        <p style="font-size: 0.8rem; color: #64748b; text-transform: uppercase;">DISPATCH FROM:</p>
+        <p>MIDC Warehouse Unit 4</p>
+        <p>Trans-Thane Creek Industrial Corridor, Navi Mumbai</p>
+      </div>
+    </div>
+
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Description of Goods / Services</th>
+          <th>HSN Code</th>
+          <th class="text-right">Qty</th>
+          <th class="text-right">Unit Rate (₹)</th>
+          <th class="text-right">Taxable Value (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><strong>Hot Rolled Coils (Grade IS 2062 E250)</strong><br><span style="font-size: 0.75rem; color: #64748b;">Batch: HRC-2026-B8 | Thickness: 3.2mm</span></td>
+          <td class="font-mono">7208</td>
+          <td class="text-right">30.00 MT</td>
+          <td class="text-right font-mono">4,900.00</td>
+          <td class="text-right font-mono">1,47,000.00</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><strong>Cold Rolled Steel Strips (High Tensile)</strong><br><span style="font-size: 0.75rem; color: #64748b;">Batch: CRS-2026-A4 | Width: 1250mm</span></td>
+          <td class="font-mono">7209</td>
+          <td class="text-right">20.00 MT</td>
+          <td class="text-right font-mono">4,900.00</td>
+          <td class="text-right font-mono">98,000.00</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="summary-section">
+      <table class="summary-table">
+        <tr>
+          <td>Total Taxable Value:</td>
+          <td class="text-right font-mono">₹2,45,000.00</td>
+        </tr>
+        <tr>
+          <td>CGST @ 9.00%:</td>
+          <td class="text-right font-mono">₹22,050.00</td>
+        </tr>
+        <tr>
+          <td>SGST @ 9.00%:</td>
+          <td class="text-right font-mono">₹22,050.00</td>
+        </tr>
+        <tr>
+          <td>IGST @ 0.00%:</td>
+          <td class="text-right font-mono">₹0.00</td>
+        </tr>
+        <tr>
+          <td>Total Tax Amount (CGST + SGST):</td>
+          <td class="text-right font-mono" style="color: #0369a1;">₹44,100.00</td>
+        </tr>
+        <tr class="total-row">
+          <td>Grand Total (Net Payable):</td>
+          <td class="text-right font-mono" style="color: #b91c1c;">₹2,89,100.00</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="statutory-declaration">
+      <strong>Statutory Declaration under Rule 46:</strong> We hereby certify that this tax invoice displays the actual price of the goods described and that all particulars are true and correct. Input Tax Credit (ITC) eligibility is contingent upon filing in GSTR-1 and reflection in GSTR-2B under Section 16(2)(aa) of the CGST Act, 2017.
+    </div>
+
+    <div class="signature-area">
+      <div class="stamp-box">
+        <strong>APEX INDUSTRIAL STEELS PVT LTD</strong><br>
+        [AUTHORIZED TAX DIGITAL STAMP]<br>
+        DIN: 2026-9042-8874-ST
+      </div>
+      <div style="text-align: right; font-size: 0.85rem;">
+        <p>For <strong>APEX INDUSTRIAL STEELS PVT LTD</strong></p>
+        <br><br>
+        <p><strong>(Authorised Signatory)</strong></p>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

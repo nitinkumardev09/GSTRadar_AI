@@ -1,12 +1,15 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Enums;
+using GSTRadar.Api.Extensions;
 
 namespace GSTRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class SubscriptionsController : ControllerBase
 {
     private readonly GSTRadarDbContext _db;
@@ -19,16 +22,37 @@ public class SubscriptionsController : ControllerBase
     [HttpGet("current")]
     public async Task<IActionResult> GetCurrentSubscription([FromQuery] Guid? firmId)
     {
+        var targetFirmId = User.GetFirmId() ?? firmId;
         var query = _db.Subscriptions.AsQueryable();
-        if (firmId.HasValue)
+        if (targetFirmId.HasValue)
         {
-            query = query.Where(s => s.FirmId == firmId.Value);
+            query = query.Where(s => s.FirmId == targetFirmId.Value);
         }
 
         var sub = await query.OrderByDescending(s => s.CreatedAt).FirstOrDefaultAsync();
         if (sub == null)
         {
-            return NotFound(new { message = "No active subscription found." });
+            // If firm exists without a subscription, create initial Firm Pro subscription
+            if (targetFirmId.HasValue)
+            {
+                sub = new Domain.Entities.Subscription
+                {
+                    FirmId = targetFirmId.Value,
+                    PlanTier = PlanTier.FIRM_PRO,
+                    BillingCycle = "MONTHLY",
+                    Price = 2999.00m,
+                    ScansQuota = 2500,
+                    ScansUsed = 0,
+                    Status = SubscriptionStatus.ACTIVE,
+                    RenewalDate = DateTime.UtcNow.AddDays(30)
+                };
+                _db.Subscriptions.Add(sub);
+                await _db.SaveChangesAsync();
+            }
+            else
+            {
+                return NotFound(new { message = "No active subscription found for CA firm." });
+            }
         }
 
         return Ok(new
@@ -50,9 +74,10 @@ public class SubscriptionsController : ControllerBase
     [HttpPost("buy-surge-pack")]
     public async Task<IActionResult> BuySurgePack([FromBody] SurgePackRequest req)
     {
+        var targetFirmId = User.GetFirmId() ?? req.FirmId;
         var sub = await _db.Subscriptions
             .OrderByDescending(s => s.CreatedAt)
-            .FirstOrDefaultAsync(s => !req.FirmId.HasValue || s.FirmId == req.FirmId.Value);
+            .FirstOrDefaultAsync(s => !targetFirmId.HasValue || s.FirmId == targetFirmId.Value);
 
         if (sub == null)
         {
@@ -74,9 +99,10 @@ public class SubscriptionsController : ControllerBase
     [HttpPost("select-plan")]
     public async Task<IActionResult> SelectPlan([FromBody] ChangePlanRequest req)
     {
+        var targetFirmId = User.GetFirmId() ?? req.FirmId;
         var sub = await _db.Subscriptions
             .OrderByDescending(s => s.CreatedAt)
-            .FirstOrDefaultAsync(s => !req.FirmId.HasValue || s.FirmId == req.FirmId.Value);
+            .FirstOrDefaultAsync(s => !targetFirmId.HasValue || s.FirmId == targetFirmId.Value);
 
         if (sub == null)
         {

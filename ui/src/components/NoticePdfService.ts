@@ -69,74 +69,74 @@ export class NoticePdfService {
       color: #0f172a;
       line-height: 1.5;
       margin: 0;
-      padding: 24px;
-      font-size: 13px;
+      padding: 1.5rem;
+      font-size: 0.8125rem;
       background: #ffffff;
     }
     .header {
       display: flex;
       justify-content: space-between;
-      border-bottom: 2px solid #0f172a;
-      padding-bottom: 12px;
-      margin-bottom: 20px;
+      border-bottom: 0.125rem solid #0f172a;
+      padding-bottom: 0.75rem;
+      margin-bottom: 1.25rem;
     }
     .firm-name {
-      font-size: 20px;
+      font-size: 1.25rem;
       font-weight: 800;
       color: #0f172a;
       letter-spacing: -0.02em;
     }
     .firm-sub {
-      font-size: 11px;
+      font-size: 0.6875rem;
       color: #475569;
       font-weight: 600;
     }
     .doc-title {
       text-align: center;
-      margin: 18px 0;
-      padding: 10px;
+      margin: 1.125rem 0;
+      padding: 0.625rem;
       background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
+      border: 0.0625rem solid #cbd5e1;
+      border-radius: 0.375rem;
     }
     .doc-title h2 {
       margin: 0;
-      font-size: 15px;
+      font-size: 0.9375rem;
       color: #b91c1c;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
     .doc-title p {
-      margin: 4px 0 0 0;
-      font-size: 11px;
+      margin: 0.25rem 0 0 0;
+      font-size: 0.6875rem;
       color: #334155;
       font-weight: 600;
     }
     .meta-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 20px;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
       background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      padding: 12px;
+      border: 0.0625rem solid #e2e8f0;
+      border-radius: 0.375rem;
+      padding: 0.75rem;
     }
     .meta-col strong {
       display: block;
       color: #1e293b;
-      margin-bottom: 4px;
-      font-size: 12px;
+      margin-bottom: 0.25rem;
+      font-size: 0.75rem;
     }
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      margin: 20px 0;
-      font-size: 12px;
+      margin: 1.25rem 0;
+      font-size: 0.75rem;
     }
     table.data-table th, table.data-table td {
-      border: 1px solid #cbd5e1;
-      padding: 8px 10px;
+      border: 0.0625rem solid #cbd5e1;
+      padding: 0.5rem 0.625rem;
       text-align: left;
     }
     table.data-table th {
@@ -151,55 +151,55 @@ export class NoticePdfService {
     }
     .notice-box {
       background: #fffbeb;
-      border-left: 4px solid #d97706;
-      border-right: 1px solid #fde68a;
-      border-top: 1px solid #fde68a;
-      border-bottom: 1px solid #fde68a;
-      padding: 12px 16px;
-      border-radius: 0 6px 6px 0;
-      margin: 20px 0;
+      border-left: 0.25rem solid #d97706;
+      border-right: 0.0625rem solid #fde68a;
+      border-top: 0.0625rem solid #fde68a;
+      border-bottom: 0.0625rem solid #fde68a;
+      padding: 0.75rem 1rem;
+      border-radius: 0 0.375rem 0.375rem 0;
+      margin: 1.25rem 0;
     }
     .notice-box h4 {
-      margin: 0 0 6px 0;
+      margin: 0 0 0.375rem 0;
       color: #92400e;
-      font-size: 13px;
+      font-size: 0.8125rem;
     }
     .notice-box p {
       margin: 0;
-      font-size: 12px;
+      font-size: 0.75rem;
       color: #78350f;
     }
     .sig-section {
-      margin-top: 40px;
+      margin-top: 2.5rem;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
     }
     .stamp-box {
-      border: 1px dashed #94a3b8;
-      padding: 12px 20px;
-      border-radius: 6px;
+      border: 0.0625rem dashed #94a3b8;
+      padding: 0.75rem 1.25rem;
+      border-radius: 0.375rem;
       text-align: center;
       color: #64748b;
-      font-size: 11px;
+      font-size: 0.6875rem;
     }
     .print-bar {
-      margin-bottom: 16px;
-      padding: 10px;
+      margin-bottom: 1rem;
+      padding: 0.625rem;
       background: #2563eb;
       color: #ffffff;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-radius: 6px;
+      border-radius: 0.375rem;
     }
     .btn-print {
       background: #ffffff;
       color: #2563eb;
       border: none;
       font-weight: 700;
-      padding: 6px 16px;
-      border-radius: 4px;
+      padding: 0.375rem 1rem;
+      border-radius: 0.25rem;
       cursor: pointer;
     }
     @media print {
@@ -219,7 +219,7 @@ export class NoticePdfService {
       <div class="firm-name">${firm.firmName}</div>
       <div class="firm-sub">Chartered Accountants &bull; ICAI FRN: ${firm.frn} &bull; City: ${firm.city || 'New Delhi'}</div>
     </div>
-    <div style="text-align: right; font-size: 12px;">
+    <div style="text-align: right; font-size: 0.75rem;">
       <div><strong>Date:</strong> ${todayStr}</div>
       <div><strong>DIN:</strong> <span style="font-family: monospace;">${dinCode}</span></div>
     </div>
@@ -300,10 +300,10 @@ export class NoticePdfService {
       DPDP Act 2023 Certified
     </div>
     <div style="text-align: right;">
-      <div style="font-size: 13px; font-weight: 700;">For ${firm.firmName}</div>
-      <div style="font-size: 12px; color: #475569; margin: 30px 0 4px 0;">(Authorized Signatory / Partner)</div>
+      <div style="font-size: 0.8125rem; font-weight: 700;">For ${firm.firmName}</div>
+      <div style="font-size: 0.75rem; color: #475569; margin: 1.875rem 0 0.25rem 0;">(Authorized Signatory / Partner)</div>
       <div style="font-weight: 700; color: #0f172a;">${firm.partnerName}</div>
-      <div style="font-size: 11px; color: #64748b;">Chartered Accountants (FRN: ${firm.frn})</div>
+      <div style="font-size: 0.6875rem; color: #64748b;">Chartered Accountants (FRN: ${firm.frn})</div>
     </div>
   </div>
 </body>
@@ -344,7 +344,7 @@ export class NoticePdfService {
     const rowsHtml = defectiveInvoices.map((inv, idx) => `
       <tr>
         <td>${idx + 1}</td>
-        <td><strong>${inv.vendorName}</strong><br><span style="font-family: monospace; font-size: 11px;">${inv.vendorGstin}</span></td>
+        <td><strong>${inv.vendorName}</strong><br><span style="font-family: monospace; font-size: 0.6875rem;">${inv.vendorGstin}</span></td>
         <td style="font-family: monospace; font-weight: 600;">${inv.invoiceNumber}</td>
         <td>${inv.invoiceDate}</td>
         <td class="amount">₹${inv.booksTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
@@ -367,44 +367,44 @@ export class NoticePdfService {
       color: #0f172a;
       line-height: 1.5;
       margin: 0;
-      padding: 24px;
-      font-size: 12px;
+      padding: 1.5rem;
+      font-size: 0.75rem;
     }
     .header {
       display: flex;
       justify-content: space-between;
-      border-bottom: 2px solid #0f172a;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      border-bottom: 0.125rem solid #0f172a;
+      padding-bottom: 0.75rem;
+      margin-bottom: 1rem;
     }
-    .firm-name { font-size: 18px; font-weight: 800; }
+    .firm-name { font-size: 1.125rem; font-weight: 800; }
     .print-bar {
-      margin-bottom: 16px;
-      padding: 10px;
+      margin-bottom: 1rem;
+      padding: 0.625rem;
       background: #2563eb;
       color: #ffffff;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-radius: 6px;
+      border-radius: 0.375rem;
     }
     .btn-print {
       background: #ffffff;
       color: #2563eb;
       border: none;
       font-weight: 700;
-      padding: 6px 16px;
-      border-radius: 4px;
+      padding: 0.375rem 1rem;
+      border-radius: 0.25rem;
       cursor: pointer;
     }
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      margin: 16px 0;
+      margin: 1rem 0;
     }
     table.data-table th, table.data-table td {
-      border: 1px solid #cbd5e1;
-      padding: 8px 10px;
+      border: 0.0625rem solid #cbd5e1;
+      padding: 0.5rem 0.625rem;
     }
     table.data-table th { background: #f1f5f9; font-weight: 700; }
     table.data-table td.amount { text-align: right; font-family: ui-monospace, monospace; }
@@ -419,7 +419,7 @@ export class NoticePdfService {
   <div class="header">
     <div>
       <div class="firm-name">${firm.firmName}</div>
-      <div style="font-size: 11px; color: #475569;">Chartered Accountants &bull; ICAI FRN: ${firm.frn}</div>
+      <div style="font-size: 0.6875rem; color: #475569;">Chartered Accountants &bull; ICAI FRN: ${firm.frn}</div>
     </div>
     <div style="text-align: right;">
       <div><strong>Date:</strong> ${todayStr}</div>
@@ -445,11 +445,11 @@ export class NoticePdfService {
     <tfoot>
       <tr style="background: #f8fafc; font-weight: 800;">
         <td colspan="6" style="text-align: right;">TOTAL BLOCKED CASH CREDIT:</td>
-        <td class="amount" style="color: #b91c1c; font-size: 13px;">₹${totalBlocked.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td class="amount" style="color: #b91c1c; font-size: 0.8125rem;">₹${totalBlocked.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
       </tr>
     </tfoot>
   </table>
-  <div style="margin-top: 30px; display: flex; justify-content: space-between;">
+  <div style="margin-top: 1.875rem; display: flex; justify-content: space-between;">
     <div>Certified under Section 16(2)(aa) CGST Act &bull; GSTRadar AI Audit Terminal</div>
     <div style="text-align: right;">
       <strong>For ${firm.firmName}</strong><br>

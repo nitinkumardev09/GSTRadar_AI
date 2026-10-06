@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using GSTRadar.Api.Data;
 using GSTRadar.Api.Domain.Entities;
 using GSTRadar.Api.Domain.Enums;
+using GSTRadar.Api.Extensions;
 using GSTRadar.Api.Services;
 using System.Text.RegularExpressions;
 
@@ -10,6 +12,7 @@ namespace GSTRadar.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ReconController : ControllerBase
 {
     private readonly GSTRadarDbContext _db;
@@ -38,7 +41,12 @@ public class ReconController : ControllerBase
     [HttpPost("upload-purchase-register")]
     public async Task<IActionResult> UploadPurchaseRegister([FromQuery] Guid? clientId, IFormFile? file)
     {
-        var targetClientId = clientId ?? await _db.Clients.Select(c => c.Id).FirstOrDefaultAsync();
+        var firmId = User.GetFirmId();
+        var targetClientId = clientId ?? await _db.Clients
+            .Where(c => !firmId.HasValue || c.FirmId == firmId.Value)
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync();
+
         if (targetClientId == Guid.Empty)
         {
             return BadRequest(new { message = "No valid client found for purchase register ingestion." });
@@ -182,8 +190,13 @@ public class ReconController : ControllerBase
     [HttpPost("upload-2b")]
     public async Task<IActionResult> Upload2BStatement([FromQuery] Guid? clientId, IFormFile? file)
     {
-        // Resolve Target Client
-        var targetClientId = clientId ?? await _db.Clients.Select(c => c.Id).FirstOrDefaultAsync();
+        // Resolve Target Client scoped to CA firm
+        var firmId = User.GetFirmId();
+        var targetClientId = clientId ?? await _db.Clients
+            .Where(c => !firmId.HasValue || c.FirmId == firmId.Value)
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync();
+
         if (targetClientId == Guid.Empty)
         {
             return BadRequest(new { message = "No valid client found for reconciliation." });
@@ -352,7 +365,12 @@ public class ReconController : ControllerBase
     [HttpPost("dispatch-all-notices")]
     public async Task<IActionResult> DispatchAllNotices([FromQuery] Guid? clientId)
     {
-        var targetClientId = clientId ?? await _db.Clients.Select(c => c.Id).FirstOrDefaultAsync();
+        var firmId = User.GetFirmId();
+        var targetClientId = clientId ?? await _db.Clients
+            .Where(c => !firmId.HasValue || c.FirmId == firmId.Value)
+            .Select(c => c.Id)
+            .FirstOrDefaultAsync();
+
         if (targetClientId == Guid.Empty)
         {
             return BadRequest(new { message = "No valid client found." });
