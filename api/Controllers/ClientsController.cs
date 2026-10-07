@@ -24,7 +24,7 @@ public class ClientsController : ControllerBase
     {
         // Strictly scope to authenticated CA firm
         var authenticatedFirmId = User.GetFirmId() ?? firmId;
-        var query = _db.Clients.AsQueryable();
+        var query = _db.Clients.Where(c => !c.IsDeleted).AsQueryable();
 
         if (authenticatedFirmId.HasValue)
         {
@@ -66,7 +66,7 @@ public class ClientsController : ControllerBase
     public async Task<IActionResult> GetClientById(Guid id)
     {
         var firmId = User.GetFirmId();
-        var query = _db.Clients.AsQueryable();
+        var query = _db.Clients.Where(c => !c.IsDeleted).AsQueryable();
 
         if (firmId.HasValue)
         {
@@ -80,7 +80,7 @@ public class ClientsController : ControllerBase
         }
 
         var invoices = await _db.Invoices
-            .Where(i => i.ClientId == id)
+            .Where(i => i.ClientId == id && !i.IsDeleted)
             .OrderByDescending(i => i.InvoiceDate)
             .ToListAsync();
 
@@ -107,6 +107,12 @@ public class ClientsController : ControllerBase
         }
 
         var cleanGstin = req.Gstin.Trim().ToUpperInvariant();
+        var gstinRegex = new System.Text.RegularExpressions.Regex(@"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$");
+        if (!gstinRegex.IsMatch(cleanGstin))
+        {
+            return BadRequest(new { message = $"Invalid GSTIN '{cleanGstin}'. Indian statutory GSTIN must follow format: 2 State Digits + 10 PAN Characters + 1 Entity Code + 'Z' + 1 Checksum (e.g. 07AAAAA9999A1Z1 or 27AAPFU0939F1ZV)." });
+        }
+
         if (await _db.Clients.AnyAsync(c => c.Gstin == cleanGstin))
         {
             return Conflict(new { message = $"Taxpayer client with GSTIN '{cleanGstin}' already exists." });
@@ -128,17 +134,32 @@ public class ClientsController : ControllerBase
             ContactPhone = req.ContactPhone?.Trim() ?? string.Empty
         };
 
-        _db.Clients.Add(client);
-
-        _db.AuditLogs.Add(new AuditLog
+        try
         {
-            ClientId = client.Id,
-            Action = "CLIENT_ONBOARDED",
-            Details = $"Onboarded taxpayer {client.TradeName} ({client.Gstin}) under CA portfolio.",
-            CreatedAt = DateTime.UtcNow
-        });
+            _db.Clients.Add(client);
+            await _db.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException dbEx)
+        {
+            return BadRequest(new { message = "Database rejected client data. Please verify GSTIN complies with statutory check constraint (chk_gstin)." });
+        }
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            _db.AuditLogs.Add(new AuditLog
+            {
+                ClientId = client.Id,
+                Action = "CLIENT_ONBOARDED",
+                Details = $"Onboarded taxpayer {client.TradeName} ({client.Gstin}) under CA portfolio.",
+                CreatedAt = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Non-fatal if audit log logging fails
+            Console.WriteLine($"Audit log notice: {ex.Message}");
+        }
 
         return CreatedAtAction(nameof(GetClientById), new { id = client.Id }, client);
     }
@@ -173,15 +194,32 @@ public class ClientsController : ControllerBase
     public async Task<IActionResult> DeleteClient(Guid id)
     {
         var firmId = User.GetFirmId();
-        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id && (!firmId.HasValue || c.FirmId == firmId.Value));
+        var auditorName = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value 
+                       ?? User.FindFirst("fullName")?.Value 
+                       ?? "Chartered Accountant";
+
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted && (!firmId.HasValue || c.FirmId == firmId.Value));
         if (client == null)
         {
-            return NotFound(new { message = "Client not found or access denied." });
+            return NotFound(new { message = "Client not found or already deleted." });
         }
 
-        _db.Clients.Remove(client);
+        client.IsDeleted = true;
+        client.DeletedBy = auditorName;
+        client.DeletedAt = DateTime.UtcNow;
+        client.ModifiedDate = DateTime.UtcNow;
+
+        _db.AuditLogs.Add(new AuditLog
+        {
+            ClientId = client.Id,
+            Action = "CLIENT_DELETED",
+            PerformedBy = auditorName,
+            Details = $"Client portfolio {client.TradeName} ({client.Gstin}) removed by {auditorName}.",
+            CreatedAt = DateTime.UtcNow
+        });
+
         await _db.SaveChangesAsync();
-        return Ok(new { success = true, message = $"Client {client.TradeName} removed successfully." });
+        return Ok(new { success = true, message = $"Client {client.TradeName} removed successfully.", deletedId = client.Id.ToString() });
     }
 }
 

@@ -65,7 +65,7 @@ public class AuditLogsController : ControllerBase
             action = a.Action,
             details = a.Details,
             timestamp = a.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss") + " UTC",
-            performedBy = User.Identity?.Name ?? "CA Partner (FRN Verified)",
+            performedBy = !string.IsNullOrWhiteSpace(a.PerformedBy) ? a.PerformedBy : (User.Identity?.Name ?? "CA Partner (FRN Verified)"),
             complianceTag = "DPDP Act 2023 • Immutable Section 16(2)(aa) Audit Trail"
         });
 

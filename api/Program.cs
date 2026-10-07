@@ -117,4 +117,28 @@ app.MapGet("/health", async (GSTRadarDbContext db) =>
     });
 });
 
+// Automatic Statutory Schema Migration (Audit & Soft-Delete Columns)
+try
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<GSTRadarDbContext>();
+    await db.Database.ExecuteSqlRawAsync(@"
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS modified_date TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(100);
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+        ALTER TABLE invoices ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+        ALTER TABLE clients ADD COLUMN IF NOT EXISTS modified_date TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
+        ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(100);
+        ALTER TABLE clients ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+        ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+        ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS performed_by VARCHAR(100) DEFAULT 'Chartered Accountant';
+    ");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Schema migration note: {ex.Message}");
+}
+
 app.Run();

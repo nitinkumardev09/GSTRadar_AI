@@ -86,6 +86,10 @@ public class GSTRadarDbContext : DbContext
             entity.Ignore(e => e.Pan); // Pan is generated stored in Postgres
             entity.Property(e => e.ContactPhone).HasColumnName("contact_phone");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ModifiedDate).HasColumnName("modified_date");
+            entity.Property(e => e.DeletedBy).HasColumnName("deleted_by");
+            entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
         });
 
         // Map Invoice
@@ -108,6 +112,10 @@ public class GSTRadarDbContext : DbContext
             entity.Property(e => e.ReconStatus).HasColumnName("recon_status");
             entity.Property(e => e.BlockedItc).HasColumnName("blocked_itc");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ModifiedDate).HasColumnName("modified_date");
+            entity.Property(e => e.DeletedBy).HasColumnName("deleted_by");
+            entity.Property(e => e.IsDeleted).HasColumnName("is_deleted");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
         });
 
         // Map Discrepancy
@@ -132,6 +140,7 @@ public class GSTRadarDbContext : DbContext
             entity.Property(e => e.ClientId).HasColumnName("client_id");
             entity.Property(e => e.Action).HasColumnName("action");
             entity.Property(e => e.Details).HasColumnName("details");
+            entity.Property(e => e.PerformedBy).HasColumnName("performed_by");
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
         });
 

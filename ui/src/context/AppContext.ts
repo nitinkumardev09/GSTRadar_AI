@@ -423,6 +423,89 @@ class AppContextStore {
     return res;
   }
 
+  /**
+   * Delete invoice from PostgreSQL database and recalculate live statutory audit totals
+   */
+  public async deleteInvoice(id: string): Promise<any> {
+    const res = await ApiService.deleteInvoice(id);
+    this.state.invoices = this.state.invoices.filter(i => i.id !== id);
+
+    // Recalculate summary totals
+    let totalAudited = 0;
+    let totalBlocked = 0;
+    this.state.invoices.forEach(inv => {
+      totalAudited += inv.booksTax;
+      totalBlocked += inv.blockedItc;
+    });
+
+    const eligible = Math.max(0, totalAudited - totalBlocked);
+    const rate = totalAudited > 0 ? ((eligible / totalAudited) * 100).toFixed(1) + '%' : '100.0%';
+
+    this.state.auditSummary = {
+      ...this.state.auditSummary,
+      totalItcAudited: '₹' + this.formatINR(totalAudited),
+      totalBlockedItc: '₹' + this.formatINR(totalBlocked),
+      eligibleItc: '₹' + this.formatINR(eligible),
+      complianceRate: rate,
+      totalAuditedRaw: totalAudited,
+      totalBlockedRaw: totalBlocked,
+      eligibleRaw: eligible
+    };
+
+    // Keep active client's blocked ITC and compliance status in sync across all portfolio dropdown lists
+    if (this.state.selectedClientId) {
+      const activeClient = this.state.clients.find(c => c.id === this.state.selectedClientId);
+      if (activeClient) {
+        activeClient.blockedItc = totalBlocked;
+        activeClient.status = totalBlocked === 0 ? 'COMPLIANT' : 'ACTION_REQUIRED';
+      }
+    }
+    if (this.state.selectedClient) {
+      this.state.selectedClient.blockedItc = totalBlocked;
+      this.state.selectedClient.status = totalBlocked === 0 ? 'COMPLIANT' : 'ACTION_REQUIRED';
+    }
+
+    // Refresh audit trail from database
+    const logs = await ApiService.fetchAuditLogs(this.state.selectedClientId || undefined);
+    this.state.auditLogs = Array.isArray(logs) ? logs : [];
+    this.notify();
+    return res;
+  }
+
+  /**
+   * Delete client portfolio from PostgreSQL database and update switcher dropdown instantly
+   */
+  public async deleteClient(id: string): Promise<any> {
+    // Optimistically remove client from in-memory collection for zero-latency UI reflection
+    this.state.clients = this.state.clients.filter(c => c.id !== id);
+    if (this.state.selectedClientId === id) {
+      if (this.state.clients.length > 0) {
+        await this.selectClient(this.state.clients[0].id);
+      } else {
+        this.state.selectedClientId = null;
+        this.state.selectedClient = null;
+        this.state.invoices = [];
+        this.state.auditSummary = {
+          clientTitle: 'No Clients Onboarded',
+          auditPeriod: 'Current Period',
+          generatedDate: new Date().toLocaleDateString('en-IN') + ' | DPDP Act Certified',
+          totalItcAudited: '₹0.00',
+          totalBlockedItc: '₹0.00',
+          eligibleItc: '₹0.00',
+          complianceRate: '100.0%',
+          totalAuditedRaw: 0,
+          totalBlockedRaw: 0,
+          eligibleRaw: 0
+        };
+      }
+    }
+    this.notify();
+
+    const res = await ApiService.deleteClient(id);
+    await this.loadAllDatabaseData();
+    return res;
+  }
+
   public setActiveTab(tab: string): void {
     this.state.activeTab = tab;
     this.notify();

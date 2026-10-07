@@ -20,4 +20,8 @@ public class Invoice
     public ReconStatus ReconStatus { get; set; } = ReconStatus.NOT_IN_2B;
     public decimal BlockedItc { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ModifiedDate { get; set; } = DateTime.UtcNow;
+    public string? DeletedBy { get; set; }
+    public bool IsDeleted { get; set; } = false;
+    public DateTime? DeletedAt { get; set; }
 }

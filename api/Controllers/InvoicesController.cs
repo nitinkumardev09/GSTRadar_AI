@@ -29,12 +29,12 @@ public class InvoicesController : ControllerBase
     public async Task<IActionResult> GetInvoices([FromQuery] Guid? clientId)
     {
         var firmId = User.GetFirmId();
-        var query = _db.Invoices.AsQueryable();
+        var query = _db.Invoices.Where(i => !i.IsDeleted).AsQueryable();
 
         if (firmId.HasValue)
         {
             var firmClientIds = await _db.Clients
-                .Where(c => c.FirmId == firmId.Value)
+                .Where(c => c.FirmId == firmId.Value && !c.IsDeleted)
                 .Select(c => c.Id)
                 .ToListAsync();
 
@@ -64,12 +64,12 @@ public class InvoicesController : ControllerBase
     public async Task<IActionResult> GetDiscrepancies([FromQuery] Guid? clientId)
     {
         var firmId = User.GetFirmId();
-        var query = _db.Invoices.AsQueryable();
+        var query = _db.Invoices.Where(i => !i.IsDeleted).AsQueryable();
 
         if (firmId.HasValue)
         {
             var firmClientIds = await _db.Clients
-                .Where(c => c.FirmId == firmId.Value)
+                .Where(c => c.FirmId == firmId.Value && !c.IsDeleted)
                 .Select(c => c.Id)
                 .ToListAsync();
 
@@ -113,10 +113,75 @@ public class InvoicesController : ControllerBase
             blockedItc = i.BlockedItc,
             notes = i.ReconStatus == ReconStatus.MATCHED 
                 ? "Reconciled with 100% eligibility. Fully matched with official GSTR-2B portal records."
-                : $"Variance detected under Section 16(2)(aa). ₹{i.BlockedItc:N2} blocked."
+                : $"Variance detected under Section 16(2)(aa). ₹{i.BlockedItc:N2} blocked.",
+            createdAt = i.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
+            modifiedDate = i.ModifiedDate.ToString("yyyy-MM-dd HH:mm"),
+            deletedBy = i.DeletedBy,
+            isDeleted = i.IsDeleted
         });
 
         return Ok(response);
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteInvoice(Guid id)
+    {
+        var firmId = User.GetFirmId();
+        var auditorName = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value 
+                       ?? User.FindFirst("fullName")?.Value 
+                       ?? "Chartered Accountant";
+
+        var invoice = await _db.Invoices.FirstOrDefaultAsync(i => i.Id == id && !i.IsDeleted);
+        if (invoice == null)
+        {
+            return NotFound(new { message = "Invoice not found or already deleted." });
+        }
+
+        if (firmId.HasValue)
+        {
+            var belongs = await _db.Clients.AnyAsync(c => c.Id == invoice.ClientId && c.FirmId == firmId.Value);
+            if (!belongs)
+            {
+                return Forbid("Invoice does not belong to your CA firm.");
+            }
+        }
+
+        // Soft delete invoice with full statutory audit stamp
+        invoice.IsDeleted = true;
+        invoice.DeletedBy = auditorName;
+        invoice.DeletedAt = DateTime.UtcNow;
+        invoice.ModifiedDate = DateTime.UtcNow;
+
+        // Resolve associated discrepancies
+        var discrepancies = await _db.Discrepancies.Where(d => d.InvoiceId == id).ToListAsync();
+        foreach (var disc in discrepancies)
+        {
+            disc.NoticeStatus = NoticeStatus.RESOLVED;
+            disc.Notes = $"Associated invoice #{invoice.InvoiceNumber} removed by {auditorName}.";
+        }
+
+        // Record statutory immutable audit trail entry (DPDP Act 2023)
+        _db.AuditLogs.Add(new AuditLog
+        {
+            ClientId = invoice.ClientId,
+            Action = "INVOICE_DELETED",
+            PerformedBy = auditorName,
+            Details = $"Invoice #{invoice.InvoiceNumber} ({invoice.VendorName}, GSTIN: {invoice.VendorGstin}, Value: ₹{invoice.TaxableValue:N2}, Blocked ITC: ₹{invoice.BlockedItc:N2}) removed by {auditorName}. Reason: Incorrect ledger entry correction.",
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            success = true,
+            message = $"Invoice #{invoice.InvoiceNumber} removed successfully.",
+            deletedId = invoice.Id.ToString(),
+            deletedBy = auditorName,
+            deletedAt = invoice.DeletedAt,
+            modifiedDate = invoice.ModifiedDate,
+            createdAt = invoice.CreatedAt
+        });
     }
 
     [HttpPost("reconcile-scan")]
@@ -137,13 +202,25 @@ public class InvoicesController : ControllerBase
         // Target client verification
         Guid? targetClientId = req.ClientId;
         var firmId = User.GetFirmId();
+        int currentScansUsed = 0;
+        int currentScansQuota = 2500;
 
-        if (firmId.HasValue && !targetClientId.HasValue)
+        if (!targetClientId.HasValue)
         {
-            targetClientId = await _db.Clients
-                .Where(c => c.FirmId == firmId.Value)
-                .Select(c => c.Id)
-                .FirstOrDefaultAsync();
+            if (firmId.HasValue)
+            {
+                targetClientId = await _db.Clients
+                    .Where(c => c.FirmId == firmId.Value && !c.IsDeleted)
+                    .Select(c => c.Id)
+                    .FirstOrDefaultAsync();
+            }
+            else
+            {
+                targetClientId = await _db.Clients
+                    .Where(c => !c.IsDeleted)
+                    .Select(c => c.Id)
+                    .FirstOrDefaultAsync();
+            }
         }
 
         if (targetClientId.HasValue)
@@ -201,14 +278,21 @@ public class InvoicesController : ControllerBase
                 CreatedAt = DateTime.UtcNow
             });
 
-            // Increment scans used on firm subscription
-            if (firmId.HasValue)
+            // Increment scans used on firm subscription in PostgreSQL
+            if (!firmId.HasValue && targetClientId.HasValue)
             {
-                var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.FirmId == firmId.Value);
-                if (sub != null)
-                {
-                    sub.ScansUsed += 1;
-                }
+                firmId = await _db.Clients.Where(c => c.Id == targetClientId.Value).Select(c => c.FirmId).FirstOrDefaultAsync();
+            }
+
+            var sub = firmId.HasValue 
+                ? await _db.Subscriptions.FirstOrDefaultAsync(s => s.FirmId == firmId.Value)
+                : await _db.Subscriptions.FirstOrDefaultAsync();
+
+            if (sub != null)
+            {
+                sub.ScansUsed += 1;
+                currentScansUsed = sub.ScansUsed;
+                currentScansQuota = sub.ScansQuota;
             }
 
             await _db.SaveChangesAsync();
@@ -220,7 +304,9 @@ public class InvoicesController : ControllerBase
             blockedItc = outcome.BlockedItc,
             notes = outcome.Notes,
             noticeText = noticeText,
-            noticeAvailable = outcome.BlockedItc > 0
+            noticeAvailable = outcome.BlockedItc > 0,
+            scansUsed = currentScansUsed,
+            scansQuota = currentScansQuota
         });
     }
 }

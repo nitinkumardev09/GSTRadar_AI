@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS clients (
     pan CHAR(10) GENERATED ALWAYS AS (SUBSTRING(gstin FROM 3 FOR 10)) STORED,
     contact_phone VARCHAR(15),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    modified_date TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    deleted_by VARCHAR(100),
+    is_deleted BOOLEAN DEFAULT FALSE,
+    deleted_at TIMESTAMPTZ,
     CONSTRAINT chk_gstin CHECK (gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$')
 );
 
@@ -105,6 +109,10 @@ CREATE TABLE IF NOT EXISTS invoices (
     recon_status recon_status_enum DEFAULT 'NOT_IN_2B',
     blocked_itc NUMERIC(12,2) NOT NULL DEFAULT 0.00,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    modified_date TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    deleted_by VARCHAR(100),
+    is_deleted BOOLEAN DEFAULT FALSE,
+    deleted_at TIMESTAMPTZ,
     CONSTRAINT uq_inv_entry UNIQUE (client_id, vendor_gstin, invoice_number, invoice_date)
 );
 
@@ -126,6 +134,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     client_id UUID REFERENCES clients(id),
     action VARCHAR(50) NOT NULL,
     details TEXT NOT NULL,
+    performed_by VARCHAR(100) DEFAULT 'Chartered Accountant',
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 

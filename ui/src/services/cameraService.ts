@@ -29,7 +29,14 @@ export async function startLiveCamera(videoElement: HTMLVideoElement): Promise<M
       audio: false
     };
 
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch {
+      // Graceful fallback for desktop webcams without 'environment' facingMode or specific resolution
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+
     videoElement.srcObject = stream;
     await videoElement.play().catch(() => {});
     return stream;
@@ -40,16 +47,42 @@ export async function startLiveCamera(videoElement: HTMLVideoElement): Promise<M
 }
 
 /**
- * Stop all active video tracks on a camera stream
+ * Stop all active video tracks on a camera stream and release hardware device
  */
 export function stopLiveCamera(stream: MediaStream | null): void {
   if (!stream) return;
   try {
     stream.getTracks().forEach((track) => {
       try {
+        track.enabled = false;
         track.stop();
       } catch {}
     });
+  } catch {}
+}
+
+/**
+ * Aggressively halts live webcam attached to video HTML element, releasing OS camera light
+ */
+export function stopVideoElementCamera(videoElement: HTMLVideoElement | null): void {
+  if (!videoElement) return;
+  try {
+    try {
+      videoElement.pause();
+    } catch {}
+
+    if (videoElement.srcObject) {
+      const stream = videoElement.srcObject as MediaStream;
+      if (stream && typeof stream.getTracks === 'function') {
+        stream.getTracks().forEach((track) => {
+          try {
+            track.enabled = false;
+            track.stop();
+          } catch {}
+        });
+      }
+      videoElement.srcObject = null;
+    }
   } catch {}
 }
 
@@ -58,7 +91,7 @@ export function stopLiveCamera(stream: MediaStream | null): void {
  */
 export async function captureVideoFrame(videoElement: HTMLVideoElement): Promise<File | null> {
   try {
-    if (!videoElement || videoElement.readyState < 2) return null;
+    if (!videoElement) return null;
 
     const width = videoElement.videoWidth || 1280;
     const height = videoElement.videoHeight || 720;
@@ -93,7 +126,7 @@ export async function captureVideoFrame(videoElement: HTMLVideoElement): Promise
 }
 
 /**
- * Load the high-contrast statutory GST sample tax invoice for instant OCR testing
+ * Load the high-contrast statutory GST sample tax invoice image for instant OCR testing
  */
 export async function loadSampleInvoiceFile(): Promise<File> {
   const response = await fetch('/sample_test_invoice.jpg');
@@ -102,6 +135,18 @@ export async function loadSampleInvoiceFile(): Promise<File> {
   }
   const blob = await response.blob();
   return new File([blob], 'sample_tax_invoice_INV_2024_884.jpg', { type: 'image/jpeg' });
+}
+
+/**
+ * Load the statutory GST sample PDF tax invoice for instant digital PDF read testing
+ */
+export async function loadSamplePdfInvoiceFile(): Promise<File> {
+  const response = await fetch('/sample_tax_invoice.pdf');
+  if (!response.ok) {
+    throw new Error(`Failed to load sample PDF invoice asset (status ${response.status})`);
+  }
+  const blob = await response.blob();
+  return new File([blob], 'sample_tax_invoice_INV_2024_884.pdf', { type: 'application/pdf' });
 }
 
 export async function triggerCameraScan(): Promise<File | null> {
