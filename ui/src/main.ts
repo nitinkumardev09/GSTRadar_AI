@@ -1,5 +1,7 @@
 import { Router } from '@mulanjs/mulanjs';
 import '@mulanui/mulanui/dist/mulan-ui.min.css';
+import '@fontsource/plus-jakarta-sans/latin.css';
+import '@fontsource/jetbrains-mono/latin.css';
 import mulanUI from '@mulanui/mulanui';
 import Home from './pages/Home.mujs';
 import About from './pages/About.mujs';
